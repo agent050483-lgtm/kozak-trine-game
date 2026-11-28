@@ -881,14 +881,14 @@ function onEnemyDefeated(en) {
 }
 
 const COSSACK_PLAT_CATALOG = [
-    { key: 'cossack_plat_wide_1', natW: 1286, natH: 178, walkRatio: 0.607 },
-    { key: 'cossack_plat_wide_2', natW: 1294, natH: 179, walkRatio: 0.380 },
-    { key: 'cossack_plat_wide_3', natW: 1287, natH: 174, walkRatio: 0.511 },
-    { key: 'cossack_plat_wide_4', natW: 1288, natH: 177, walkRatio: 0.407 },
-    { key: 'cossack_plat_isl_1',  natW: 598,  natH: 287, walkRatio: 0.394 },
-    { key: 'cossack_plat_isl_2',  natW: 608,  natH: 332, walkRatio: 0.455 },
-    { key: 'cossack_plat_isl_3',  natW: 640,  natH: 311, walkRatio: 0.453 },
-    { key: 'cossack_plat_isl_4',  natW: 466,  natH: 297, walkRatio: 0.185 }
+    { key: 'cossack_plat_wide_1', natW: 1286, natH: 178, walkRatio: 0.665 },
+    { key: 'cossack_plat_wide_2', natW: 1294, natH: 179, walkRatio: 0.598 },
+    { key: 'cossack_plat_wide_3', natW: 1287, natH: 174, walkRatio: 0.610 },
+    { key: 'cossack_plat_wide_4', natW: 1288, natH: 177, walkRatio: 0.575 },
+    { key: 'cossack_plat_isl_1',  natW: 598,  natH: 287, walkRatio: 0.598 },
+    { key: 'cossack_plat_isl_2',  natW: 608,  natH: 332, walkRatio: 0.500 },
+    { key: 'cossack_plat_isl_3',  natW: 640,  natH: 311, walkRatio: 0.540 },
+    { key: 'cossack_plat_isl_4',  natW: 466,  natH: 297, walkRatio: 0.420 }
 ];
 
 // Рівномірне масштабування платформ (1.35x) для просторіших ярусів
@@ -924,45 +924,46 @@ function buildLevelPlatforms(lvl, groundY) {
         }));
     }
 
+    // Нова перебудова платформ 1-ї епохи (4 поверхи вгору, колайдер точно по стежці)
     const layout = [
-        // 1-й поверх вгору (groundY - 165)
-        { specIdx: 4, x: 330,  surfaceY: groundY - 165, w: 270 },
-        { specIdx: 0, x: 840,  surfaceY: groundY - 165, w: 340 },
-        { specIdx: 5, x: 1510, surfaceY: groundY - 165, w: 290 },
-        { specIdx: 1, x: 2130, surfaceY: groundY - 165, w: 340 },
-        { specIdx: 2, x: 2760, surfaceY: groundY - 165, w: 340 },
-        { specIdx: 1, x: 3340, surfaceY: groundY - 165, w: 320 },
+        // 1-й поверх вгору (стежка на groundY - 155)
+        { specIdx: 4, x: 300,  pathY: groundY - 155, w: 280 },
+        { specIdx: 0, x: 820,  pathY: groundY - 155, w: 360 },
+        { specIdx: 5, x: 1490, pathY: groundY - 155, w: 300 },
+        { specIdx: 1, x: 2120, pathY: groundY - 155, w: 360 },
+        { specIdx: 2, x: 2760, pathY: groundY - 155, w: 360 },
+        { specIdx: 3, x: 3360, pathY: groundY - 155, w: 330 },
 
-        // 2-й поверх вгору (groundY - 330)
-        { specIdx: 6, x: 500,  surfaceY: groundY - 330, w: 300 },
-        { specIdx: 1, x: 1250, surfaceY: groundY - 330, w: 350 },
-        { specIdx: 7, x: 1960, surfaceY: groundY - 330, w: 290 },
-        { specIdx: 3, x: 2600, surfaceY: groundY - 330, w: 320 },
-        { specIdx: 0, x: 3200, surfaceY: groundY - 330, w: 330 },
+        // 2-й поверх вгору (стежка на groundY - 310)
+        { specIdx: 6, x: 480,  pathY: groundY - 310, w: 310 },
+        { specIdx: 1, x: 1240, pathY: groundY - 310, w: 360 },
+        { specIdx: 7, x: 1950, pathY: groundY - 310, w: 300 },
+        { specIdx: 3, x: 2590, pathY: groundY - 310, w: 340 },
+        { specIdx: 0, x: 3200, pathY: groundY - 310, w: 350 },
 
-        // 3-й поверх вгору (groundY - 495)
-        { specIdx: 2, x: 720,  surfaceY: groundY - 495, w: 330 },
-        { specIdx: 0, x: 1750, surfaceY: groundY - 495, w: 360 },
-        { specIdx: 5, x: 2410, surfaceY: groundY - 495, w: 320 },
-        { specIdx: 2, x: 3020, surfaceY: groundY - 495, w: 340 },
+        // 3-й поверх вгору (стежка на groundY - 465)
+        { specIdx: 2, x: 700,  pathY: groundY - 465, w: 350 },
+        { specIdx: 0, x: 1740, pathY: groundY - 465, w: 380 },
+        { specIdx: 5, x: 2400, pathY: groundY - 465, w: 330 },
+        { specIdx: 2, x: 3020, pathY: groundY - 465, w: 360 },
 
-        // 4-й поверх вгору (groundY - 660)
-        { specIdx: 3, x: 1040, surfaceY: groundY - 660, w: 360 },
-        { specIdx: 0, x: 2260, surfaceY: groundY - 660, w: 430 },
-        { specIdx: 1, x: 2900, surfaceY: groundY - 660, w: 390 }
+        // 4-й поверх вгору (стежка на groundY - 620)
+        { specIdx: 3, x: 1020, pathY: groundY - 620, w: 380 },
+        { specIdx: 0, x: 2240, pathY: groundY - 620, w: 440 },
+        { specIdx: 1, x: 2900, pathY: groundY - 620, w: 400 }
     ];
 
     return layout.map(item => {
         const sp = COSSACK_PLAT_CATALOG[item.specIdx];
         const scaledW = Math.round(item.w * PLATFORM_SCALE);
         const drawH = Math.round(scaledW * (sp.natH / sp.natW));
-        const walkOffset = drawH * sp.walkRatio;
-        const drawTop = item.surfaceY - walkOffset;
+        const walkOffset = Math.round(drawH * sp.walkRatio);
+        const drawTop = item.pathY - walkOffset;
         return {
             x: item.x,
-            y: item.surfaceY,
+            y: item.pathY,
             w: scaledW,
-            h: Math.round(18 * PLATFORM_SCALE),
+            h: Math.round(16 * PLATFORM_SCALE),
             cossackSpriteKey: sp.key,
             drawTop: drawTop,
             drawH: drawH
@@ -1054,7 +1055,7 @@ function initLevel(levelIdx) {
         vx: 0,
         vy: 0,
         speed: lvl.flyingCar ? 6.6 : 5.8,
-        jumpForce: -15.2,
+        jumpForce: -16.2,
         jumpsLeft: 2,
         facing: 1,
         hp: 4,
@@ -1077,18 +1078,27 @@ function initLevel(levelIdx) {
 
     platforms = buildLevelPlatforms(lvl, groundY);
 
-    ladders = lvl.flyingCar ? [] : [
+    ladders = lvl.flyingCar ? [] : (lvl.era === 0 ? [
+        { x: 540,  y: groundY - 310, w: 40, h: 310 },
+        { x: 1560, y: groundY - 310, w: 40, h: 155 },
+        { x: 2040, y: groundY - 465, w: 40, h: 310 },
+        { x: 2860, y: groundY - 310, w: 40, h: 310 }
+    ] : [
         { x: 560,  y: groundY - 330, w: 40, h: 330 },
         { x: 1560, y: groundY - 330, w: 40, h: 165 },
         { x: 2040, y: groundY - 495, w: 40, h: 330 },
         { x: 2860, y: groundY - 330, w: 40, h: 330 }
-    ];
+    ]);
 
-    ropes = lvl.flyingCar ? [] : [
+    ropes = lvl.flyingCar ? [] : (lvl.era === 0 ? [
+        { x: 930,  y: groundY - 465, h: 310 },
+        { x: 1220, y: groundY - 620, h: 310 },
+        { x: 2480, y: groundY - 620, h: 310 }
+    ] : [
         { x: 940,  y: groundY - 495, h: 330 },
         { x: 1220, y: groundY - 660, h: 330 },
         { x: 2480, y: groundY - 660, h: 330 }
-    ];
+    ]);
 
     crates = lvl.flyingCar ? [] : [
         { x: 270,  y: groundY - 58,  w: 58, h: 58, hits: 0, maxHits: 2, reward: 'pistol', broken: false, vx: 0, vy: 0, hitCooldown: 0 },
