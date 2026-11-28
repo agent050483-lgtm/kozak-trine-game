@@ -90,11 +90,9 @@ const SPRITE_PATHS = {
     hero_jump_3: 'hero_jump_3.png',
     hero_jump_4: 'hero_jump_4.png',
     hero_jump_5: 'hero_jump_5.png',
-    bg_village: 'ukraine_village_bg.jpg',
+    bg_village: 'ukraine_village_bg.jpg', // Запасне фото, якщо відео ще не завантажилось
     bg_bridge: 'crimean_bridge_bg.jpg',
     bg_sich: 'zaporozhska_sich_bg.jpg',
-    grass_clump_1: 'grass_PNG393_3.png',
-    grass_clump_2: 'R_3.png',
     flying_car: 'flying_car.png',
     future_bg_1: 'future_bg_1.jpg',
     future_bg_2: 'future_bg_2.jpg',
@@ -155,6 +153,38 @@ for (let key in SPRITE_PATHS) {
     img.loaded = false;
     img.onload = () => { img.loaded = true; };
     sprites[key] = img;
+}
+
+// Зациклене відео заднього фону (ukraine_village_bg.mp4) замість статичного фото
+const bgVillageVideo = document.createElement('video');
+bgVillageVideo.src = 'ukraine_village_bg.mp4';
+bgVillageVideo.loop = true;
+bgVillageVideo.muted = true;
+bgVillageVideo.autoplay = true;
+bgVillageVideo.playsInline = true;
+bgVillageVideo.setAttribute('playsinline', '');
+bgVillageVideo.setAttribute('muted', '');
+bgVillageVideo.preload = 'auto';
+bgVillageVideo.ready = false;
+
+bgVillageVideo.addEventListener('loadeddata', () => {
+    bgVillageVideo.ready = true;
+    bgVillageVideo.play().catch(() => {});
+});
+bgVillageVideo.addEventListener('canplay', () => {
+    bgVillageVideo.ready = true;
+    if (bgVillageVideo.paused) bgVillageVideo.play().catch(() => {});
+});
+// Гарантоване зациклення на випадок, якщо браузер ігнорує loop
+bgVillageVideo.addEventListener('ended', () => {
+    bgVillageVideo.currentTime = 0;
+    bgVillageVideo.play().catch(() => {});
+});
+
+function ensureBgVillageVideoPlaying() {
+    if (bgVillageVideo && bgVillageVideo.paused && bgVillageVideo.readyState >= 2) {
+        bgVillageVideo.play().catch(() => {});
+    }
 }
 
 // ==========================================
@@ -625,6 +655,12 @@ function drawLevelThumbnail(cvs, lvl) {
         tctx.drawImage(sprites.bg_sich, 0, 0, w, h);
         return;
     }
+    if (!lvl.bgKey && lvl.sceneType !== 'modern_bridge' && lvl.sceneType !== 'cossack_sich') {
+        if (bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) {
+            tctx.drawImage(bgVillageVideo, 0, 0, w, h);
+            return;
+        }
+    }
 
     const grad = tctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, lvl.sky[0]);
@@ -1054,6 +1090,7 @@ function initLevel(levelIdx) {
 
 function startLevel(levelIdx) {
     ensureAudioUnlocked();
+    ensureBgVillageVideoPlaying();
     toggleFullscreen();
     document.getElementById('main-menu').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
@@ -1063,6 +1100,7 @@ function startLevel(levelIdx) {
 
 function closeHistory() {
     ensureAudioUnlocked();
+    ensureBgVillageVideoPlaying();
     document.getElementById('history-modal').classList.add('hidden');
     playEraMusic(LEVELS[currentLevelIdx].era, currentLevelIdx);
     gameRunning = true;
@@ -1591,12 +1629,18 @@ function drawBackground() {
         const scrollOffset = ((cameraX * 0.25) % bgW + bgW) % bgW;
         ctx.drawImage(sprites.bg_sich, -scrollOffset, 0, bgW, bgH);
         ctx.drawImage(sprites.bg_sich, bgW - scrollOffset, 0, bgW, bgH);
-    } else if (sprites.bg_village && sprites.bg_village.loaded) {
+    } else if ((bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) || (sprites.bg_village && sprites.bg_village.loaded)) {
         const bgW = canvas.width;
         const bgH = canvas.height;
         const scrollOffset = ((cameraX * 0.25) % bgW + bgW) % bgW;
-        ctx.drawImage(sprites.bg_village, -scrollOffset, 0, bgW, bgH);
-        ctx.drawImage(sprites.bg_village, bgW - scrollOffset, 0, bgW, bgH);
+        if (bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) {
+            ensureBgVillageVideoPlaying();
+            ctx.drawImage(bgVillageVideo, -scrollOffset, 0, bgW, bgH);
+            ctx.drawImage(bgVillageVideo, bgW - scrollOffset, 0, bgW, bgH);
+        } else {
+            ctx.drawImage(sprites.bg_village, -scrollOffset, 0, bgW, bgH);
+            ctx.drawImage(sprites.bg_village, bgW - scrollOffset, 0, bgW, bgH);
+        }
     } else {
         const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
         skyGrad.addColorStop(0, lvl.sky[0]);
@@ -1627,79 +1671,6 @@ function drawBackground() {
         ctx.fillStyle = "#ffcc80";
         ctx.font = "bold 20px Oswald, Arial";
         ctx.fillText("08.10.2022 • КРИМСЬКИЙ МІСТ УРАЖЕНО", 40, 86);
-        ctx.restore();
-    }
-}
-
-// Двошаровий паралакс трави куртинами (лише 1-й рівень: currentLevelIdx === 0)
-const grassClumpLayers = [
-    {
-        spriteKey: 'grass_clump_1',
-        parallax: 1.16,
-        heightRatio: 0.095, // приблизно трохи нижче коліна героя
-        widthRatio: 0.15,
-        stepX: 330,
-        alpha: 0.88,
-        gapThreshold: 0.36, // трава йде куртинами з проміжками
-        seed: 101
-    },
-    {
-        spriteKey: 'grass_clump_2',
-        parallax: 1.32,
-        heightRatio: 0.105,
-        widthRatio: 0.16,
-        stepX: 440,
-        alpha: 0.96,
-        gapThreshold: 0.40,
-        seed: 202
-    }
-];
-
-function pseudoRandomClump(n) {
-    const val = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
-    return val - Math.floor(val);
-}
-
-function drawFirstLevelGrassClumps(ctx, groundY) {
-    if (currentLevelIdx !== 0) return;
-
-    const viewW = canvas.width;
-    const viewH = canvas.height;
-
-    for (const layer of grassClumpLayers) {
-        const spr = sprites[layer.spriteKey];
-        if (!spr || !spr.loaded) continue;
-
-        const baseH = Math.max(20, Math.round(viewH * layer.heightRatio));
-        const baseW = Math.max(36, Math.round(viewW * layer.widthRatio));
-
-        const virtualCamX = cameraX * layer.parallax;
-        const startIdx = Math.floor((virtualCamX - baseW * 2) / layer.stepX);
-        const endIdx = Math.ceil((virtualCamX + viewW + baseW * 2) / layer.stepX);
-
-        ctx.save();
-        ctx.globalAlpha = layer.alpha;
-
-        for (let i = startIdx; i <= endIdx; i++) {
-            const rSkip = pseudoRandomClump(i * 13 + layer.seed);
-            if (rSkip < layer.gapThreshold) continue;
-
-            const rSize = pseudoRandomClump(i * 29 + layer.seed);
-            const rPos = pseudoRandomClump(i * 43 + layer.seed);
-
-            const scale = 0.78 + rSize * 0.42;
-            const drawW = Math.round(baseW * scale);
-            const drawH = Math.round(baseH * scale);
-
-            const jitterX = (rPos - 0.5) * (layer.stepX * 0.32);
-            const worldX = i * layer.stepX + jitterX;
-            const drawY = Math.round(groundY - drawH + 2);
-
-            if (worldX + drawW < cameraX - 80 || worldX > cameraX + viewW + 80) continue;
-
-            ctx.drawImage(spr, Math.round(worldX), drawY, drawW, drawH);
-        }
-
         ctx.restore();
     }
 }
@@ -2070,9 +2041,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         ctx.fillStyle = "#ffd700";
         ctx.fillRect(LEVEL_FINISH_X + 8, groundY - 120, 60, 20);
     }
-
-    // Двошарова трава куртинами перед героєм на 1-му рівні
-    drawFirstLevelGrassClumps(ctx, groundY);
 
     ctx.restore();
 }
