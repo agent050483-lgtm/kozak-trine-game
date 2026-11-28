@@ -93,6 +93,8 @@ const SPRITE_PATHS = {
     bg_village: 'ukraine_village_bg.jpg',
     bg_bridge: 'crimean_bridge_bg.jpg',
     bg_sich: 'zaporozhska_sich_bg.jpg',
+    grass_clump_1: 'grass_PNG393_3.png',
+    grass_clump_2: 'R_3.png',
     flying_car: 'flying_car.png',
     future_bg_1: 'future_bg_1.jpg',
     future_bg_2: 'future_bg_2.jpg',
@@ -1584,65 +1586,11 @@ function drawBackground() {
         ctx.fillStyle = "rgba(10, 15, 25, 0.22)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     } else if (lvl.sceneType === 'cossack_sich' && sprites.bg_sich && sprites.bg_sich.loaded) {
-        // Багатошаровий паралакс для 1-го рівня (Запорозька Січ)
         const bgW = canvas.width;
         const bgH = canvas.height;
-        const vScroll = ((cameraY || 0) * 0.08);
-
-        // Шар 1: Далекий фон Січі та Дніпра (повільний паралакс 0.14x + легкий вертикальний зсув)
-        const farFactor = 0.14;
-        const farScroll = ((cameraX * farFactor) % bgW + bgW) % bgW;
-        ctx.save();
-        ctx.drawImage(sprites.bg_sich, -farScroll, -vScroll * 0.4, bgW, bgH + Math.abs(vScroll) * 0.4);
-        ctx.drawImage(sprites.bg_sich, bgW - farScroll, -vScroll * 0.4, bgW, bgH + Math.abs(vScroll) * 0.4);
-        ctx.restore();
-
-        // Шар 2: Середній план укріплень і пагорбів (паралакс 0.34x, напівпрозорий для глибини)
-        const midFactor = 0.34;
-        const midScroll = ((cameraX * midFactor) % bgW + bgW) % bgW;
-        ctx.save();
-        ctx.globalAlpha = 0.42;
-        ctx.drawImage(sprites.bg_sich, -midScroll, -vScroll * 0.7, bgW, bgH + Math.abs(vScroll) * 0.7);
-        ctx.drawImage(sprites.bg_sich, bgW - midScroll, -vScroll * 0.7, bgW, bgH + Math.abs(vScroll) * 0.7);
-        ctx.restore();
-
-        // Шар 3: Дрейфуючі хмари та атмосферна серпанка над Січчю (паралакс 0.22x + повільний дрейф)
-        const timeDrift = (performance.now() * 0.015) % bgW;
-        const cloudScroll = (((cameraX * 0.22) + timeDrift) % bgW + bgW) % bgW;
-        ctx.save();
-        ctx.fillStyle = "rgba(255, 248, 225, 0.09)";
-        for (let i = -1; i <= 2; i++) {
-            const cx = i * 420 - (cloudScroll % 420);
-            const cy = 75 + ((Math.abs(i) * 37) % 110);
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, 95, 24, 0, 0, Math.PI * 2);
-            ctx.ellipse(cx + 45, cy - 8, 65, 20, 0, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        ctx.restore();
-
-        // Шар 4: Ближчий силуетний шар частоколу / козацьких веж на горизонті (паралакс 0.58x)
-        const nearFactor = 0.58;
-        const tileW = 360;
-        const nearScroll = ((cameraX * nearFactor) % tileW + tileW) % tileW;
-        const baseHorizonY = Math.min(bgH - 120, Math.max(240, groundY - (cameraY || 0) - 90));
-        ctx.save();
-        ctx.fillStyle = "rgba(28, 18, 10, 0.28)";
-        for (let x = -nearScroll - tileW; x < bgW + tileW; x += tileW) {
-            // Дерев'яна сторожова вежа Січі
-            ctx.fillRect(x + 65, baseHorizonY - 54, 24, 54);
-            ctx.beginPath();
-            ctx.moveTo(x + 58, baseHorizonY - 54);
-            ctx.lineTo(x + 77, baseHorizonY - 76);
-            ctx.lineTo(x + 96, baseHorizonY - 54);
-            ctx.closePath();
-            ctx.fill();
-            // Частокіл між вежами
-            for (let p = 105; p < 330; p += 14) {
-                ctx.fillRect(x + p, baseHorizonY - 26, 9, 26);
-            }
-        }
-        ctx.restore();
+        const scrollOffset = ((cameraX * 0.25) % bgW + bgW) % bgW;
+        ctx.drawImage(sprites.bg_sich, -scrollOffset, 0, bgW, bgH);
+        ctx.drawImage(sprites.bg_sich, bgW - scrollOffset, 0, bgW, bgH);
     } else if (sprites.bg_village && sprites.bg_village.loaded) {
         const bgW = canvas.width;
         const bgH = canvas.height;
@@ -1679,6 +1627,79 @@ function drawBackground() {
         ctx.fillStyle = "#ffcc80";
         ctx.font = "bold 20px Oswald, Arial";
         ctx.fillText("08.10.2022 • КРИМСЬКИЙ МІСТ УРАЖЕНО", 40, 86);
+        ctx.restore();
+    }
+}
+
+// Двошаровий паралакс трави куртинами (лише 1-й рівень: currentLevelIdx === 0)
+const grassClumpLayers = [
+    {
+        spriteKey: 'grass_clump_1',
+        parallax: 1.16,
+        heightRatio: 0.095, // приблизно трохи нижче коліна героя
+        widthRatio: 0.15,
+        stepX: 330,
+        alpha: 0.88,
+        gapThreshold: 0.36, // трава йде куртинами з проміжками
+        seed: 101
+    },
+    {
+        spriteKey: 'grass_clump_2',
+        parallax: 1.32,
+        heightRatio: 0.105,
+        widthRatio: 0.16,
+        stepX: 440,
+        alpha: 0.96,
+        gapThreshold: 0.40,
+        seed: 202
+    }
+];
+
+function pseudoRandomClump(n) {
+    const val = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return val - Math.floor(val);
+}
+
+function drawFirstLevelGrassClumps(ctx, groundY) {
+    if (currentLevelIdx !== 0) return;
+
+    const viewW = canvas.width;
+    const viewH = canvas.height;
+
+    for (const layer of grassClumpLayers) {
+        const spr = sprites[layer.spriteKey];
+        if (!spr || !spr.loaded) continue;
+
+        const baseH = Math.max(20, Math.round(viewH * layer.heightRatio));
+        const baseW = Math.max(36, Math.round(viewW * layer.widthRatio));
+
+        const virtualCamX = cameraX * layer.parallax;
+        const startIdx = Math.floor((virtualCamX - baseW * 2) / layer.stepX);
+        const endIdx = Math.ceil((virtualCamX + viewW + baseW * 2) / layer.stepX);
+
+        ctx.save();
+        ctx.globalAlpha = layer.alpha;
+
+        for (let i = startIdx; i <= endIdx; i++) {
+            const rSkip = pseudoRandomClump(i * 13 + layer.seed);
+            if (rSkip < layer.gapThreshold) continue;
+
+            const rSize = pseudoRandomClump(i * 29 + layer.seed);
+            const rPos = pseudoRandomClump(i * 43 + layer.seed);
+
+            const scale = 0.78 + rSize * 0.42;
+            const drawW = Math.round(baseW * scale);
+            const drawH = Math.round(baseH * scale);
+
+            const jitterX = (rPos - 0.5) * (layer.stepX * 0.32);
+            const worldX = i * layer.stepX + jitterX;
+            const drawY = Math.round(groundY - drawH + 2);
+
+            if (worldX + drawW < cameraX - 80 || worldX > cameraX + viewW + 80) continue;
+
+            ctx.drawImage(spr, Math.round(worldX), drawY, drawW, drawH);
+        }
+
         ctx.restore();
     }
 }
@@ -2049,6 +2070,9 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         ctx.fillStyle = "#ffd700";
         ctx.fillRect(LEVEL_FINISH_X + 8, groundY - 120, 60, 20);
     }
+
+    // Двошарова трава куртинами перед героєм на 1-му рівні
+    drawFirstLevelGrassClumps(ctx, groundY);
 
     ctx.restore();
 }
