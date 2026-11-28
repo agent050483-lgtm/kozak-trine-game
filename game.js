@@ -147,11 +147,13 @@ const SPRITE_PATHS = {
 };
 
 const sprites = {};
-for (let key in SPRITE_PATHS) {
+for (const key in SPRITE_PATHS) {
     const img = new Image();
     img.src = SPRITE_PATHS[key];
     img.loaded = false;
-    img.onload = () => { img.loaded = true; };
+    img.onload = () => {
+        img.loaded = true;
+    };
     sprites[key] = img;
 }
 
@@ -221,7 +223,17 @@ function playSynthFallback(key) {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = key === 'pistol' ? 'sawtooth' : 'triangle';
-        const freqs = { saber: 420, pistol: 150, knife: 760, crate_break: 190, pickup: 620, jump: 320, enemy_hit: 130, defeat: 165, vodka: 480 };
+        const freqs = {
+            saber: 420,
+            pistol: 150,
+            knife: 760,
+            crate_break: 190,
+            pickup: 620,
+            jump: 320,
+            enemy_hit: 130,
+            defeat: 165,
+            vodka: 480
+        };
         osc.frequency.setValueAtTime(freqs[key] || 300, now);
         osc.frequency.exponentialRampToValueAtTime(80, now + 0.16);
         gain.gain.setValueAtTime(0.18, now);
@@ -230,7 +242,9 @@ function playSynthFallback(key) {
         gain.connect(audioCtx.destination);
         osc.start(now);
         osc.stop(now + 0.16);
-    } catch (e) {}
+    } catch (e) {
+        // Ігноруємо помилки Web Audio у непідтримуваному середовищі
+    }
 }
 
 function playSfx(key) {
@@ -291,37 +305,67 @@ function toggleMute() {
 const ERA_ENEMY_TYPES = {
     0: [
         {
-            spriteKey: 'enemy_b1_2', fallbackKey: 'enemy_era0', label: 'Яничар-стрілець', hp: 2, vx: -1.6, flying: false,
+            spriteKey: 'enemy_b1_2',
+            fallbackKey: 'enemy_era0',
+            label: 'Яничар-стрілець',
+            hp: 2,
+            vx: -1.6,
+            flying: false,
             country: 'Османська імперія',
             weapon: 'Фітільний мушкет, ятаган та кинджал',
             lore: 'Елітна регулярна піхота Османської імперії. Яничари славилися влучною стрільбою з довгих рушниць та запеклим ближнім боєм.'
         },
         {
-            spriteKey: 'enemy_b1_3', fallbackKey: 'enemy_era0', label: 'Ординець-нападник', hp: 2, vx: 2.2, flying: false,
+            spriteKey: 'enemy_b1_3',
+            fallbackKey: 'enemy_era0',
+            label: 'Ординець-нападник',
+            hp: 2,
+            vx: 2.2,
+            flying: false,
             country: 'Кримське ханство / Ногайська орда',
             weapon: 'Складений лук, крива шабля та круглий щит',
             lore: 'Швидкий степовий воїн у ламелярному обладунку. Здійснював раптові набіги на українські землі та бився верхи і пішки.'
         },
         {
-            spriteKey: 'enemy_b1_4', fallbackKey: 'enemy_era0', label: 'Крилатий гусар', hp: 3, vx: -2.0, flying: false,
+            spriteKey: 'enemy_b1_4',
+            fallbackKey: 'enemy_era0',
+            label: 'Крилатий гусар',
+            hp: 3,
+            vx: -2.0,
+            flying: false,
             country: 'Річ Посполита',
             weapon: 'Довга піка-копія, шабля та кончар',
             lore: 'Важка ударна кавалерія Речі Посполитої в латах із характерними крилами за спиною, що створювали грізний шум під час атаки.'
         },
         {
-            spriteKey: 'enemy_b1_5', fallbackKey: 'enemy_era0', label: 'Рейтар-пікінер', hp: 3, vx: 1.7, flying: false,
+            spriteKey: 'enemy_b1_5',
+            fallbackKey: 'enemy_era0',
+            label: 'Рейтар-пікінер',
+            hp: 3,
+            vx: 1.7,
+            flying: false,
             country: 'Річ Посполита / Європейські найманці',
             weapon: 'Спис-піка, палаш та колісцевий пістоль',
             lore: 'Закований у сталеву кірасу та шолом-шишак найманий воїн, який тримав щільний стрій проти козацьких атак.'
         },
         {
-            spriteKey: 'enemy_b1_6', fallbackKey: 'enemy_era0', label: 'Стрілець-бердишник', hp: 4, vx: -2.1, flying: false,
+            spriteKey: 'enemy_b1_6',
+            fallbackKey: 'enemy_era0',
+            label: 'Стрілець-бердишник',
+            hp: 4,
+            vx: -2.1,
+            flying: false,
             country: 'Московське царство',
             weapon: 'Важкий бердиш (бойова сокира) та пищаль',
             lore: 'Служилий піхотинець Московського царства. Використовував довгий бердиш як для рубаючих ударів, так і як підставку для стрільби з пищалі.'
         },
         {
-            spriteKey: 'enemy_b1_1', fallbackKey: 'enemy_era0', label: 'Яничар-ветеран', hp: 3, vx: 1.9, flying: false,
+            spriteKey: 'enemy_b1_1',
+            fallbackKey: 'enemy_era0',
+            label: 'Яничар-ветеран',
+            hp: 3,
+            vx: 1.9,
+            flying: false,
             country: 'Османська імперія',
             weapon: 'Кремнієва рушниця та бойовий ятаган',
             lore: 'Загартований у походах воїн султанської гвардії, озброєний важкою рушницею з порохівницею на поясі.'
@@ -329,37 +373,67 @@ const ERA_ENEMY_TYPES = {
     ],
     1: [
         {
-            spriteKey: 'enemy_b2_1', fallbackKey: 'enemy_era1', label: 'Окупант-автоматник', hp: 2, vx: 1.8, flying: false,
+            spriteKey: 'enemy_b2_1',
+            fallbackKey: 'enemy_era1',
+            label: 'Окупант-автоматник',
+            hp: 2,
+            vx: 1.8,
+            flying: false,
             country: 'Російська Федерація (ЗС РФ)',
             weapon: 'Автомат АК-74 / АК-12 та гранати',
             lore: 'Піхотинець окупаційних військ РФ, що вторглися на суверенну територію України.'
         },
         {
-            spriteKey: 'enemy_b2_2', fallbackKey: 'enemy_era1', label: 'Штурмовик-найманець', hp: 3, vx: -2.1, flying: false,
+            spriteKey: 'enemy_b2_2',
+            fallbackKey: 'enemy_era1',
+            label: 'Штурмовик-найманець',
+            hp: 3,
+            vx: -2.1,
+            flying: false,
             country: 'Російська Федерація (ПВК)',
             weapon: 'Штурмова гвинтівка та бронежилет',
             lore: 'Найманець російських штурмових підрозділів, який намагається прорвати українську оборону.'
         },
         {
-            spriteKey: 'enemy_b2_3', fallbackKey: 'enemy_era1', label: 'Ворожий FPV-дрон', hp: 2, vx: 2.6, flying: true,
+            spriteKey: 'enemy_b2_3',
+            fallbackKey: 'enemy_era1',
+            label: 'Ворожий FPV-дрон',
+            hp: 2,
+            vx: 2.6,
+            flying: true,
             country: 'Російська Федерація',
             weapon: 'Кумулятивний боєприпас на дроні-камікадзе',
             lore: 'Ударний безпілотник ворога, який атакує з повітря та потребує швидкої реакції.'
         },
         {
-            spriteKey: 'enemy_b2_4', fallbackKey: 'enemy_era1', label: 'Десантник РФ', hp: 3, vx: -1.9, flying: false,
+            spriteKey: 'enemy_b2_4',
+            fallbackKey: 'enemy_era1',
+            label: 'Десантник РФ',
+            hp: 3,
+            vx: -1.9,
+            flying: false,
             country: 'Російська Федерація (ПДВ)',
             weapon: 'Автомат АКС-74 та підствольний гранатомет',
             lore: 'Вояк російських повітряно-десантних військ, розгромлених українськими силами під Гостомелем та на півдні.'
         },
         {
-            spriteKey: 'enemy_b2_5', fallbackKey: 'enemy_era1', label: 'Гелікоптер Чорнобаївки', hp: 3, vx: 2.2, flying: true,
+            spriteKey: 'enemy_b2_5',
+            fallbackKey: 'enemy_era1',
+            label: 'Гелікоптер Чорнобаївки',
+            hp: 3,
+            vx: 2.2,
+            flying: true,
             country: 'Російська Федерація (ВКС РФ)',
             weapon: 'Некеровані ракети та авіаційна гармата',
             lore: 'Ударний гелікоптер окупантів, що став мішенню легендарної серії розгромів на аеродромі Чорнобаївка.'
         },
         {
-            spriteKey: 'enemy_b2_6', fallbackKey: 'enemy_era1', label: 'Оператор ПТРК', hp: 4, vx: -1.7, flying: false,
+            spriteKey: 'enemy_b2_6',
+            fallbackKey: 'enemy_era1',
+            label: 'Оператор ПТРК',
+            hp: 4,
+            vx: -1.7,
+            flying: false,
             country: 'Російська Федерація',
             weapon: 'Протитанковий ракетний комплекс «Корнет»',
             lore: 'Розрахунок протитанкової зброї ворога, що прикриває позиції окупантів на висотах.'
@@ -367,37 +441,67 @@ const ERA_ENEMY_TYPES = {
     ],
     2: [
         {
-            spriteKey: 'enemy_b3_1', fallbackKey: 'enemy_era2', label: 'Бойовий дрон-порушник', hp: 2, vx: 2.2, flying: true,
+            spriteKey: 'enemy_b3_1',
+            fallbackKey: 'enemy_era2',
+            label: 'Бойовий дрон-порушник',
+            hp: 2,
+            vx: 2.2,
+            flying: true,
             country: 'Безпілотна система повітряного простору',
             weapon: 'Імпульсний випромінювач',
             lore: 'Автономний дрон-порушник, якого перехоплює українська повітряна варта майбутнього.'
         },
         {
-            spriteKey: 'enemy_b3_2', fallbackKey: 'enemy_era2', label: 'Дрон-перехоплювач', hp: 2, vx: -2.5, flying: true,
+            spriteKey: 'enemy_b3_2',
+            fallbackKey: 'enemy_era2',
+            label: 'Дрон-перехоплювач',
+            hp: 2,
+            vx: -2.5,
+            flying: true,
             country: 'Повітряний флот супротивника',
             weapon: 'Плазмовий розрядник',
             lore: 'Швидкісний повітряний перехоплювач, що патрулює висотні коридори.'
         },
         {
-            spriteKey: 'enemy_b3_3', fallbackKey: 'enemy_era2', label: 'Кібер-диверсант', hp: 3, vx: 2.0, flying: false,
+            spriteKey: 'enemy_b3_3',
+            fallbackKey: 'enemy_era2',
+            label: 'Кібер-диверсант',
+            hp: 3,
+            vx: 2.0,
+            flying: false,
             country: 'Ворожий кібер-корпус',
             weapon: 'Електромагнітний карабін',
             lore: 'Броньований диверсант у екзоскелеті, що намагається проникнути на оборонні платформи.'
         },
         {
-            spriteKey: 'enemy_b3_4', fallbackKey: 'enemy_era2', label: 'Робот-крокун', hp: 4, vx: -1.8, flying: false,
+            spriteKey: 'enemy_b3_4',
+            fallbackKey: 'enemy_era2',
+            label: 'Робот-крокун',
+            hp: 4,
+            vx: -1.8,
+            flying: false,
             country: 'Автоматизований бойовий комплекс',
             weapon: 'Спарені лазерні турелі',
             lore: 'Важка крокуюча машина з посиленою бронею на верхніх ярусах.'
         },
         {
-            spriteKey: 'enemy_b3_5', fallbackKey: 'enemy_era2', label: 'Орбітальний зонд', hp: 3, vx: 2.4, flying: true,
-            country: 'Орбитальна розвідка ворога',
+            spriteKey: 'enemy_b3_5',
+            fallbackKey: 'enemy_era2',
+            label: 'Орбітальний зонд',
+            hp: 3,
+            vx: 2.4,
+            flying: true,
+            country: 'Орбітальна розвідка ворога',
             weapon: 'Іонний промінь',
             lore: 'Висотний розвідувально-ударний апарат, що маневрує над хмарами.'
         },
         {
-            spriteKey: 'enemy_b3_6', fallbackKey: 'enemy_era2', label: 'Штурмовий бот', hp: 4, vx: -2.1, flying: false,
+            spriteKey: 'enemy_b3_6',
+            fallbackKey: 'enemy_era2',
+            label: 'Штурмовий бот',
+            hp: 4,
+            vx: -2.1,
+            flying: false,
             country: 'Механізований загін',
             weapon: 'Імпульсна гармата та енергощит',
             lore: 'Важкий бойовий андроїд, який охороняє підступи до фінішного маяка.'
@@ -654,21 +758,23 @@ function drawLevelThumbnail(cvs, lvl) {
 
     // Деталізовані іконки для рівнів без окремого фото-фону
     if (lvl.sceneType === 'cossack_steppe') {
-        // Козацька чайка / курінь та схрещені шаблі
         tctx.fillStyle = "#5c3317";
         tctx.fillRect(24, h - 32, 34, 18);
         tctx.fillStyle = "#d4af37";
         tctx.beginPath();
-        tctx.moveTo(20, h - 32); tctx.lineTo(41, h - 46); tctx.lineTo(62, h - 32);
+        tctx.moveTo(20, h - 32);
+        tctx.lineTo(41, h - 46);
+        tctx.lineTo(62, h - 32);
         tctx.fill();
         tctx.strokeStyle = "#ffffff";
         tctx.lineWidth = 2.5;
         tctx.beginPath();
-        tctx.moveTo(155, 44); tctx.lineTo(188, 14);
-        tctx.moveTo(188, 44); tctx.lineTo(155, 14);
+        tctx.moveTo(155, 44);
+        tctx.lineTo(188, 14);
+        tctx.moveTo(188, 44);
+        tctx.lineTo(155, 14);
         tctx.stroke();
     } else if (lvl.sceneType === 'cossack_baroque') {
-        // Козацький собор із золотими банями
         tctx.fillStyle = "#f5f5dc";
         tctx.fillRect(42, h - 38, 44, 24);
         tctx.fillStyle = "#ffd700";
@@ -678,11 +784,12 @@ function drawLevelThumbnail(cvs, lvl) {
         tctx.arc(76, h - 41, 6, 0, Math.PI * 2);
         tctx.fill();
     } else if (lvl.sceneType === 'cossack_kholodnyi') {
-        // Дерева Холодного Яру + синьо-жовтий стяг
         tctx.fillStyle = "#1b3b1a";
         for (let tx = 18; tx <= 90; tx += 22) {
             tctx.beginPath();
-            tctx.moveTo(tx, h - 14); tctx.lineTo(tx + 10, h - 44); tctx.lineTo(tx + 20, h - 14);
+            tctx.moveTo(tx, h - 14);
+            tctx.lineTo(tx + 10, h - 44);
+            tctx.lineTo(tx + 20, h - 14);
             tctx.fill();
         }
         tctx.fillStyle = "#0057b7";
@@ -698,7 +805,6 @@ function drawLevelThumbnail(cvs, lvl) {
         tctx.font = "bold 14px Oswald, Arial";
         tctx.fillText("ЧОРНОБАЇВКА • 26:0", 42, 36);
     } else {
-        // Блокпост / прапор України для сучасності
         tctx.fillStyle = "#37474f";
         tctx.fillRect(26, h - 26, 46, 12);
         tctx.fillStyle = "#0057b7";
@@ -714,7 +820,7 @@ let cameraX = 0;
 let cameraY = 0;
 const GRAVITY = 0.65;
 
-// Збільшений розмір світу: довжина 3400px та 4 поверхи вгору!
+// Збільшений розмір світу: довжина 4100px та 4 поверхи вгору!
 const LEVEL_WIDTH = 4100;
 const LEVEL_FINISH_X = 3900;
 
@@ -901,16 +1007,16 @@ function buildLevelPlatforms(lvl, groundY) {
 function buildSixEnemiesForLevel(lvl, groundY, levelPlatforms) {
     const pool = ERA_ENEMY_TYPES[lvl.era] || ERA_ENEMY_TYPES[0];
     const placements = [
-        { platIdx: null, x: 560,  range: 200 }, // Земля (groundY)
-        { platIdx: 1,    x: 920,  range: 180 }, // Платформа 1-го поверху
-        { platIdx: null, x: 1480, range: 220 }, // Земля (центр)
-        { platIdx: 7,    x: 1340, range: 190 }, // Платформа 2-го поверху
-        { platIdx: 12,   x: 1840, range: 200 }, // Платформа 3-го поверху
-        { platIdx: null, x: 2350, range: 230 }, // Земля (далі)
-        { platIdx: 16,   x: 2360, range: 210 }, // Платформа 4-го поверху
-        { platIdx: 4,    x: 2840, range: 180 }, // Платформа 1-го поверху
-        { platIdx: 14,   x: 3120, range: 190 }, // Платформа 3-го поверху
-        { platIdx: null, x: 3520, range: 220 }  // Земля перед фінішем
+        { platIdx: null, x: 560,  range: 200 },
+        { platIdx: 1,    x: 920,  range: 180 },
+        { platIdx: null, x: 1480, range: 220 },
+        { platIdx: 7,    x: 1340, range: 190 },
+        { platIdx: 12,   x: 1840, range: 200 },
+        { platIdx: null, x: 2350, range: 230 },
+        { platIdx: 16,   x: 2360, range: 210 },
+        { platIdx: 4,    x: 2840, range: 180 },
+        { platIdx: 14,   x: 3120, range: 190 },
+        { platIdx: null, x: 3520, range: 220 }
     ];
 
     return placements.map((pl, i) => {
@@ -1114,7 +1220,7 @@ function jumpOrLift() {
 function attackMelee() {
     if (!gameRunning || player.attackTimer > 0) return;
     ensureAudioUnlocked();
-    player.attackTimer = player.attackDuration; // 42 кадри — плавний виразний удар шаблею
+    player.attackTimer = player.attackDuration;
     playSfx('saber');
     const reach = Math.round(120 * player.scale);
     const hitX = player.facing === 1 ? player.x + player.w : player.x - reach;
@@ -1205,7 +1311,8 @@ function shootPistol() {
 function spawnParticles(x, y, color, count) {
     for (let i = 0; i < count; i++) {
         particles.push({
-            x, y,
+            x,
+            y,
             vx: (Math.random() - 0.5) * 6,
             vy: (Math.random() - 1) * 5,
             life: 24,
@@ -1259,7 +1366,7 @@ function update() {
     } else {
         // Перевірка драбин і канатів
         let touchingClimbable = false;
-        for (let lad of ladders) {
+        for (const lad of ladders) {
             if (rectIntersect(player.x + 12, player.y, player.w - 24, player.h, lad.x, lad.y, lad.w, lad.h)) {
                 touchingClimbable = true;
                 if (effUp || effDown) {
@@ -1269,7 +1376,7 @@ function update() {
             }
         }
         if (!touchingClimbable) {
-            for (let rp of ropes) {
+            for (const rp of ropes) {
                 if (rectIntersect(player.x + 14, player.y, player.w - 28, player.h, rp.x - 12, rp.y, 24, rp.h)) {
                     touchingClimbable = true;
                     if (effUp || effDown) {
@@ -1297,7 +1404,7 @@ function update() {
         }
 
         // Колізія з платформами 4 поверхів
-        for (let plat of platforms) {
+        for (const plat of platforms) {
             if (player.vy >= 0 &&
                 player.x + player.w > plat.x + 6 && player.x < plat.x + plat.w - 6 &&
                 player.y + player.h >= plat.y && player.y + player.h - player.vy <= plat.y + 16) {
@@ -1307,7 +1414,7 @@ function update() {
             }
         }
 
-        for (let b of barrels) {
+        for (const b of barrels) {
             if (b.chopped) continue;
             if (b.hitCooldown > 0) b.hitCooldown--;
 
@@ -1333,7 +1440,7 @@ function update() {
             }
         }
 
-        for (let c of crates) {
+        for (const c of crates) {
             if (c.broken) continue;
             if (c.hitCooldown > 0) c.hitCooldown--;
 
@@ -1347,7 +1454,7 @@ function update() {
                 c.vy = 0;
             }
 
-            for (let plat of platforms) {
+            for (const plat of platforms) {
                 if (c.vy >= 0 &&
                     c.x + c.w > plat.x && c.x < plat.x + plat.w &&
                     c.y + c.h >= plat.y && c.y + c.h - c.vy <= plat.y + 14) {
@@ -1374,7 +1481,7 @@ function update() {
         }
     }
 
-    for (let item of items) {
+    for (const item of items) {
         if (item.collected) continue;
         item.x += item.vx || 0;
         item.vx = (item.vx || 0) * 0.92;
@@ -1385,7 +1492,7 @@ function update() {
                 item.y = groundY - 34;
                 item.vy = 0;
             }
-            for (let plat of platforms) {
+            for (const plat of platforms) {
                 if (item.vy >= 0 &&
                     item.x + 28 > plat.x && item.x < plat.x + plat.w &&
                     item.y + 34 >= plat.y && item.y + 34 - item.vy <= plat.y + 14) {
@@ -1405,7 +1512,6 @@ function update() {
             if (item.type === 'knife') player.knives += 3;
             if (item.type === 'pistol') player.pistolAmmo += 4;
             if (item.type === 'vodka') {
-                // Звук випитої горілки + 10 секунд (600 кадрів) інвертованого керування!
                 playSfx('vodka');
                 player.drunkTimer = 600;
                 spawnParticles(item.x + 15, item.y + 15, "#00e5ff", 22);
@@ -1417,13 +1523,13 @@ function update() {
     }
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
-        let p = projectiles[i];
+        const p = projectiles[i];
         p.x += p.vx;
         p.y += p.vy;
         if (p.type === 'knife' && !player.flyingCar) p.vy += 0.14;
 
         let hitSomething = false;
-        for (let en of enemies) {
+        for (const en of enemies) {
             if (!en.defeated && en.hp > 0 && rectIntersect(p.x, p.y, 18, 12, en.x, en.y, en.w, en.h)) {
                 en.hp -= p.damage;
                 playSfx('enemy_hit');
@@ -1449,7 +1555,7 @@ function update() {
     if (player.attackTimer > 0) player.attackTimer--;
 
     const nowSec = performance.now() * 0.003;
-    for (let en of enemies) {
+    for (const en of enemies) {
         if (en.defeated || en.hp <= 0) continue;
         en.animPhase = (en.animPhase || 0) + 0.14;
         en.x += en.vx;
@@ -1464,7 +1570,7 @@ function update() {
             en.y = en.baseY + Math.sin(nowSec * 2.1 + en.startX) * 18;
         } else {
             let floorY = groundY;
-            for (let plat of platforms) {
+            for (const plat of platforms) {
                 const footCenterX = en.x + en.w * 0.5;
                 if (footCenterX >= plat.x && footCenterX <= plat.x + plat.w && plat.y >= en.y + en.h * 0.5) {
                     if (plat.y < floorY) floorY = plat.y;
@@ -1564,11 +1670,76 @@ function drawPoppy(ctx, x, y, sway) {
     ctx.restore();
 }
 
+// Хата / будівля — вища за героя (приблизно 1.75x висоти героя)
+function drawHeroScaleHouse(ctx, x, groundY, heroH, era) {
+    const houseH = Math.round(heroH * 1.75);
+    const houseW = Math.round(houseH * 1.15);
+    const wallH = Math.round(houseH * 0.56);
+    const roofH = houseH - wallH;
+    const left = x;
+    const top = groundY - houseH;
+    const wallTop = top + roofH;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    ctx.fillRect(left - 4, groundY - 3, houseW + 8, 6);
+
+    ctx.fillStyle = era === 0 ? "#f5ebd6" : (era === 1 ? "#e8e4dc" : "#273549");
+    ctx.fillRect(left + 8, wallTop, houseW - 16, wallH);
+    ctx.strokeStyle = "#4a2c11";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left + 8, wallTop, houseW - 16, wallH);
+
+    const doorW = Math.max(16, Math.round(houseW * 0.17));
+    const doorH = Math.max(30, Math.round(wallH * 0.62));
+    ctx.fillStyle = "#6d3b1e";
+    ctx.fillRect(left + Math.round(houseW * 0.24), groundY - doorH, doorW, doorH);
+
+    const winSize = Math.max(16, Math.round(wallH * 0.28));
+    ctx.fillStyle = era === 2 ? "#38bdf8" : "#87ceeb";
+    ctx.fillRect(left + Math.round(houseW * 0.56), wallTop + Math.round(wallH * 0.22), winSize, winSize);
+    ctx.strokeStyle = "#4a2c11";
+    ctx.strokeRect(left + Math.round(houseW * 0.56), wallTop + Math.round(wallH * 0.22), winSize, winSize);
+
+    ctx.fillStyle = era === 0 ? "#8b5a2b" : (era === 1 ? "#7c2d12" : "#0ea5e9");
+    ctx.beginPath();
+    ctx.moveTo(left - 6, wallTop + 2);
+    ctx.lineTo(left + houseW / 2, top);
+    ctx.lineTo(left + houseW + 6, wallTop + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#3b1f0e";
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Поле пшениці — приблизно по пояс герою (~0.48 * висоти героя)
+function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
+    const stalkH = Math.round(heroH * 0.48);
+    ctx.save();
+    for (let wx = startX; wx < endX; wx += 14) {
+        const sway = Math.sin(nowSec * 1.4 + wx * 0.04) * 5;
+        const tipX = wx + sway;
+        const tipY = groundY - stalkH;
+
+        ctx.strokeStyle = "#d9a726";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(wx, groundY);
+        ctx.quadraticCurveTo(wx + sway * 0.4, groundY - stalkH * 0.55, tipX, tipY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f2c94c";
+        ctx.beginPath();
+        ctx.ellipse(tipX, tipY - 3, 2.8, 6.5, sway * 0.04, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
 function drawBackground() {
     const lvl = LEVELS[currentLevelIdx];
-    const groundY = getGroundY();
 
-    // На 4-му рівні 2-го блоку (Кримський міст) показуємо завантажений фон Кримського мосту!
     if (lvl.bgKey && sprites[lvl.bgKey] && sprites[lvl.bgKey].loaded) {
         const bgW = canvas.width;
         const bgH = canvas.height;
@@ -1603,7 +1774,6 @@ function drawBackground() {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // Тематичний банер на фоні для Чорнобаївки (3-й рівень 3-го блоку) або Кримського мосту
     if (lvl.sceneType === 'chornobaivka') {
         ctx.save();
         ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
@@ -1636,81 +1806,7 @@ function draw() {
     ctx.save();
     ctx.translate(-Math.floor(cameraX), -Math.floor(cameraY));
 
-
-// Хата / будівля — вища за героя (приблизно 1.75x висоти героя)
-function drawHeroScaleHouse(ctx, x, groundY, heroH, era) {
-    const houseH = Math.round(heroH * 1.75);
-    const houseW = Math.round(houseH * 1.15);
-    const wallH = Math.round(houseH * 0.56);
-    const roofH = houseH - wallH;
-    const left = x;
-    const top = groundY - houseH;
-    const wallTop = top + roofH;
-
-    ctx.save();
-    // Тінь під хатою
-    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
-    ctx.fillRect(left - 4, groundY - 3, houseW + 8, 6);
-
-    // Стіни
-    ctx.fillStyle = era === 0 ? "#f5ebd6" : (era === 1 ? "#e8e4dc" : "#273549");
-    ctx.fillRect(left + 8, wallTop, houseW - 16, wallH);
-    ctx.strokeStyle = "#4a2c11";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(left + 8, wallTop, houseW - 16, wallH);
-
-    // Двері
-    const doorW = Math.max(16, Math.round(houseW * 0.17));
-    const doorH = Math.max(30, Math.round(wallH * 0.62));
-    ctx.fillStyle = "#6d3b1e";
-    ctx.fillRect(left + Math.round(houseW * 0.24), groundY - doorH, doorW, doorH);
-
-    // Вікно
-    const winSize = Math.max(16, Math.round(wallH * 0.28));
-    ctx.fillStyle = era === 2 ? "#38bdf8" : "#87ceeb";
-    ctx.fillRect(left + Math.round(houseW * 0.56), wallTop + Math.round(wallH * 0.22), winSize, winSize);
-    ctx.strokeStyle = "#4a2c11";
-    ctx.strokeRect(left + Math.round(houseW * 0.56), wallTop + Math.round(wallH * 0.22), winSize, winSize);
-
-    // Дах
-    ctx.fillStyle = era === 0 ? "#8b5a2b" : (era === 1 ? "#7c2d12" : "#0ea5e9");
-    ctx.beginPath();
-    ctx.moveTo(left - 6, wallTop + 2);
-    ctx.lineTo(left + houseW / 2, top);
-    ctx.lineTo(left + houseW + 6, wallTop + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#3b1f0e";
-    ctx.stroke();
-    ctx.restore();
-}
-
-// Поле пшениці — приблизно по пояс герою (~0.48 * висоти героя)
-function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
-    const stalkH = Math.round(heroH * 0.48);
-    ctx.save();
-    for (let wx = startX; wx < endX; wx += 14) {
-        const sway = Math.sin(nowSec * 1.4 + wx * 0.04) * 5;
-        const tipX = wx + sway;
-        const tipY = groundY - stalkH;
-
-        ctx.strokeStyle = "#d9a726";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(wx, groundY);
-        ctx.quadraticCurveTo(wx + sway * 0.4, groundY - stalkH * 0.55, tipX, tipY);
-        ctx.stroke();
-
-        // Колосся зверху
-        ctx.fillStyle = "#f2c94c";
-        ctx.beginPath();
-        ctx.ellipse(tipX, tipY - 3, 2.8, 6.5, sway * 0.04, 0, Math.PI * 2);
-        ctx.fill();
-    }
-    ctx.restore();
-}
-
-    // Земля вздовж усього рівня (3400px)
+    // Земля вздовж усього рівня
     ctx.fillStyle = "#4b8b3b";
     ctx.fillRect(0, groundY, LEVEL_WIDTH, 12);
     ctx.fillStyle = "#6d4423";
@@ -1735,7 +1831,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // ДРАБИНИ
-    for (let lad of ladders) {
+    for (const lad of ladders) {
         ctx.fillStyle = "#8d5524";
         ctx.fillRect(lad.x, lad.y, 6, lad.h);
         ctx.fillRect(lad.x + lad.w - 6, lad.y, 6, lad.h);
@@ -1746,7 +1842,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // КАНАТИ
-    for (let rp of ropes) {
+    for (const rp of ropes) {
         ctx.save();
         ctx.strokeStyle = "#e3b341";
         ctx.lineWidth = 6;
@@ -1755,7 +1851,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         ctx.moveTo(rp.x, rp.y);
         ctx.lineTo(rp.x, rp.y + rp.h);
         ctx.stroke();
-        // Вузол знизу каната
         ctx.fillStyle = "#b57238";
         ctx.beginPath();
         ctx.arc(rp.x, rp.y + rp.h, 8, 0, Math.PI * 2);
@@ -1764,7 +1859,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // ПЛАТФОРМИ 4 ПОВЕРХІВ
-    for (let plat of platforms) {
+    for (const plat of platforms) {
         const pspr = plat.cossackSpriteKey && sprites[plat.cossackSpriteKey];
         if (pspr && pspr.loaded) {
             ctx.drawImage(pspr, plat.x, plat.drawTop, plat.w, plat.drawH);
@@ -1777,7 +1872,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // Бочки
-    for (let b of barrels) {
+    for (const b of barrels) {
         if (b.chopped) continue;
         ctx.save();
         ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
@@ -1794,7 +1889,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // Ящики
-    for (let c of crates) {
+    for (const c of crates) {
         if (c.broken) continue;
         if (sprites.crate && sprites.crate.loaded) {
             ctx.drawImage(sprites.crate, c.x, c.y, c.w, c.h);
@@ -1805,7 +1900,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
 
     // Предмети (включно з пляшкою горілки)
-    for (let item of items) {
+    for (const item of items) {
         if (item.collected) continue;
         const sprKey = item.type;
         if (item.type === 'vodka') {
@@ -1822,13 +1917,13 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.drawImage(sprites[sprKey], item.x, item.y, 34, 34);
         } else {
             ctx.font = "26px Arial";
-            let icon = item.type === 'heart' ? "❤️" : (item.type === 'knife' ? "🗡️" : "🔫");
+            const icon = item.type === 'heart' ? "❤️" : (item.type === 'knife' ? "🗡️" : "🔫");
             ctx.fillText(icon, item.x, item.y + 26);
         }
     }
 
-    // 6 РІЗНИХ ВОРОГІВ НА РІВЕНЬ (підхоплюють enemy_b1_1..6, enemy_b2_1..6, enemy_b3_1..6)
-    for (let en of enemies) {
+    // Вороги на рівні
+    for (const en of enemies) {
         if (en.defeated || en.hp <= 0) continue;
         let enemySprite = sprites[en.spriteKey];
         if (!enemySprite || !enemySprite.loaded) {
@@ -1855,7 +1950,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.fillRect(en.x, en.y + bobY, en.w, en.h);
         }
 
-        // Підпис типу ворога над головою
         if (en.label) {
             ctx.font = "bold 12px Oswald, Arial";
             ctx.textAlign = "center";
@@ -1867,7 +1961,7 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         }
     }
 
-    // Герой (сповільнена анімація удару шаблею 42 кадри)
+    // Герой
     ctx.save();
     if (player.invulnTimer % 10 > 5) ctx.globalAlpha = 0.5;
 
@@ -1884,10 +1978,9 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
         ctx.rotate(tiltAngle);
         if (player.facing === -1) ctx.scale(-1, 1);
 
-        // Полум'я з турбін знизу
         const flameFlicker = 0.8 + Math.sin(nowSec * 18) * 0.25;
         const turbineOffsets = [-carW * 0.24, carW * 0.16];
-        for (let tx of turbineOffsets) {
+        for (const tx of turbineOffsets) {
             ctx.fillStyle = "rgba(0, 229, 255, 0.85)";
             ctx.beginPath();
             ctx.moveTo(tx - 10, carH * 0.34);
@@ -1902,7 +1995,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.fill();
         }
 
-        // Корпус літаючої машини
         if (sprites.flying_car && sprites.flying_car.loaded) {
             ctx.drawImage(sprites.flying_car, -carW / 2, -carH / 2, carW, carH);
         } else {
@@ -1910,7 +2002,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             ctx.fillRect(-carW / 2, -carH / 3, carW, carH * 0.6);
         }
 
-        // Легкий рух крил та коліс-турбін
         const wingShift = Math.sin(nowSec * 5.0) * 2.5;
         ctx.fillStyle = "rgba(180, 220, 255, 0.22)";
         ctx.fillRect(-carW * 0.36, -4 + wingShift, carW * 0.22, 6);
@@ -1953,7 +2044,6 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
             }
         }
 
-        // Природні пропорції героя без зайвого розтягування по висоті
         const drawW = Math.round(player.w * 1.14);
         const drawH = Math.round(player.h * 0.96);
         const drawX = player.x + Math.round((player.w - drawW) / 2);
@@ -1974,12 +2064,12 @@ function drawWaistHighWheatField(ctx, startX, endX, groundY, heroH, nowSec) {
     }
     ctx.restore();
 
-    for (let p of projectiles) {
+    for (const p of projectiles) {
         ctx.fillStyle = p.type === 'knife' ? "#dcdcdc" : "#00e5ff";
         ctx.fillRect(p.x, p.y, p.type === 'knife' ? 20 : 14, 6);
     }
 
-    for (let pt of particles) {
+    for (const pt of particles) {
         ctx.fillStyle = pt.color;
         ctx.fillRect(pt.x, pt.y, 4, 4);
     }
@@ -2008,10 +2098,22 @@ function gameLoop() {
 
 function bindTouch(id, keyName) {
     const btn = document.getElementById(id);
-    btn.addEventListener('touchstart', (e) => { e.preventDefault(); ensureAudioUnlocked(); keys[keyName] = true; });
-    btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
-    btn.addEventListener('mousedown', () => { ensureAudioUnlocked(); keys[keyName] = true; });
-    btn.addEventListener('mouseup', () => keys[keyName] = false);
+    btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        ensureAudioUnlocked();
+        keys[keyName] = true;
+    });
+    btn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        keys[keyName] = false;
+    });
+    btn.addEventListener('mousedown', () => {
+        ensureAudioUnlocked();
+        keys[keyName] = true;
+    });
+    btn.addEventListener('mouseup', () => {
+        keys[keyName] = false;
+    });
 }
 
 bindTouch('btn-left', 'left');
@@ -2019,16 +2121,28 @@ bindTouch('btn-right', 'right');
 bindTouch('btn-up', 'up');
 bindTouch('btn-down', 'down');
 
-document.getElementById('btn-jump').addEventListener('touchstart', (e) => { e.preventDefault(); jumpOrLift(); });
+document.getElementById('btn-jump').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    jumpOrLift();
+});
 document.getElementById('btn-jump').addEventListener('mousedown', jumpOrLift);
 
-document.getElementById('btn-saber').addEventListener('touchstart', (e) => { e.preventDefault(); attackMelee(); });
+document.getElementById('btn-saber').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    attackMelee();
+});
 document.getElementById('btn-saber').addEventListener('mousedown', attackMelee);
 
-document.getElementById('btn-knife').addEventListener('touchstart', (e) => { e.preventDefault(); throwKnife(); });
+document.getElementById('btn-knife').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    throwKnife();
+});
 document.getElementById('btn-knife').addEventListener('mousedown', throwKnife);
 
-document.getElementById('btn-pistol').addEventListener('touchstart', (e) => { e.preventDefault(); shootPistol(); });
+document.getElementById('btn-pistol').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    shootPistol();
+});
 document.getElementById('btn-pistol').addEventListener('mousedown', shootPistol);
 
 window.addEventListener('keydown', (e) => {
