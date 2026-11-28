@@ -92,7 +92,7 @@ const SPRITE_PATHS = {
     hero_jump_5: 'hero_jump_5.png',
     bg_village: 'ukraine_village_bg.jpg', // Запасне фото, якщо відео ще не завантажилось
     bg_bridge: 'crimean_bridge_bg.jpg',
-    bg_sich: 'zaporozhska_sich_bg.jpg',
+    bg_sich: 'zaporozhska_sich_bg.jpg', // Запасне фото, якщо відео Запорозької Січі ще не завантажилось
     flying_car: 'flying_car.png',
     future_bg_1: 'future_bg_1.jpg',
     future_bg_2: 'future_bg_2.jpg',
@@ -181,9 +181,37 @@ bgVillageVideo.addEventListener('ended', () => {
     bgVillageVideo.play().catch(() => {});
 });
 
-function ensureBgVillageVideoPlaying() {
+// Зациклене відео заднього фону Запорозької Січі (zaporozhska_sich_bg.mp4)
+const bgSichVideo = document.createElement('video');
+bgSichVideo.src = 'zaporozhska_sich_bg.mp4';
+bgSichVideo.loop = true;
+bgSichVideo.muted = true;
+bgSichVideo.autoplay = true;
+bgSichVideo.playsInline = true;
+bgSichVideo.setAttribute('playsinline', '');
+bgSichVideo.setAttribute('muted', '');
+bgSichVideo.preload = 'auto';
+bgSichVideo.ready = false;
+
+bgSichVideo.addEventListener('loadeddata', () => {
+    bgSichVideo.ready = true;
+    bgSichVideo.play().catch(() => {});
+});
+bgSichVideo.addEventListener('canplay', () => {
+    bgSichVideo.ready = true;
+    if (bgSichVideo.paused) bgSichVideo.play().catch(() => {});
+});
+bgSichVideo.addEventListener('ended', () => {
+    bgSichVideo.currentTime = 0;
+    bgSichVideo.play().catch(() => {});
+});
+
+function ensureBgVideosPlaying() {
     if (bgVillageVideo && bgVillageVideo.paused && bgVillageVideo.readyState >= 2) {
         bgVillageVideo.play().catch(() => {});
+    }
+    if (bgSichVideo && bgSichVideo.paused && bgSichVideo.readyState >= 2) {
+        bgSichVideo.play().catch(() => {});
     }
 }
 
@@ -651,9 +679,15 @@ function drawLevelThumbnail(cvs, lvl) {
         tctx.drawImage(sprites.bg_bridge, 0, 0, w, h);
         return;
     }
-    if (lvl.sceneType === 'cossack_sich' && sprites.bg_sich && sprites.bg_sich.loaded) {
-        tctx.drawImage(sprites.bg_sich, 0, 0, w, h);
-        return;
+    if (lvl.sceneType === 'cossack_sich') {
+        if (bgSichVideo && bgSichVideo.ready && bgSichVideo.readyState >= 2) {
+            tctx.drawImage(bgSichVideo, 0, 0, w, h);
+            return;
+        }
+        if (sprites.bg_sich && sprites.bg_sich.loaded) {
+            tctx.drawImage(sprites.bg_sich, 0, 0, w, h);
+            return;
+        }
     }
     if (!lvl.bgKey && lvl.sceneType !== 'modern_bridge' && lvl.sceneType !== 'cossack_sich') {
         if (bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) {
@@ -1090,7 +1124,7 @@ function initLevel(levelIdx) {
 
 function startLevel(levelIdx) {
     ensureAudioUnlocked();
-    ensureBgVillageVideoPlaying();
+    ensureBgVideosPlaying();
     toggleFullscreen();
     document.getElementById('main-menu').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
@@ -1100,7 +1134,7 @@ function startLevel(levelIdx) {
 
 function closeHistory() {
     ensureAudioUnlocked();
-    ensureBgVillageVideoPlaying();
+    ensureBgVideosPlaying();
     document.getElementById('history-modal').classList.add('hidden');
     playEraMusic(LEVELS[currentLevelIdx].era, currentLevelIdx);
     gameRunning = true;
@@ -1623,18 +1657,24 @@ function drawBackground() {
         ctx.drawImage(sprites.bg_bridge, bgW - scrollOffset, 0, bgW, bgH);
         ctx.fillStyle = "rgba(10, 15, 25, 0.22)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-    } else if (lvl.sceneType === 'cossack_sich' && sprites.bg_sich && sprites.bg_sich.loaded) {
+    } else if (lvl.sceneType === 'cossack_sich' && ((bgSichVideo && bgSichVideo.ready && bgSichVideo.readyState >= 2) || (sprites.bg_sich && sprites.bg_sich.loaded))) {
         const bgW = canvas.width;
         const bgH = canvas.height;
         const scrollOffset = ((cameraX * 0.25) % bgW + bgW) % bgW;
-        ctx.drawImage(sprites.bg_sich, -scrollOffset, 0, bgW, bgH);
-        ctx.drawImage(sprites.bg_sich, bgW - scrollOffset, 0, bgW, bgH);
+        if (bgSichVideo && bgSichVideo.ready && bgSichVideo.readyState >= 2) {
+            ensureBgVideosPlaying();
+            ctx.drawImage(bgSichVideo, -scrollOffset, 0, bgW, bgH);
+            ctx.drawImage(bgSichVideo, bgW - scrollOffset, 0, bgW, bgH);
+        } else {
+            ctx.drawImage(sprites.bg_sich, -scrollOffset, 0, bgW, bgH);
+            ctx.drawImage(sprites.bg_sich, bgW - scrollOffset, 0, bgW, bgH);
+        }
     } else if ((bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) || (sprites.bg_village && sprites.bg_village.loaded)) {
         const bgW = canvas.width;
         const bgH = canvas.height;
         const scrollOffset = ((cameraX * 0.25) % bgW + bgW) % bgW;
         if (bgVillageVideo && bgVillageVideo.ready && bgVillageVideo.readyState >= 2) {
-            ensureBgVillageVideoPlaying();
+            ensureBgVideosPlaying();
             ctx.drawImage(bgVillageVideo, -scrollOffset, 0, bgW, bgH);
             ctx.drawImage(bgVillageVideo, bgW - scrollOffset, 0, bgW, bgH);
         } else {
