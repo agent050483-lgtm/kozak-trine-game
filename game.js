@@ -93,6 +93,7 @@ const SPRITE_PATHS = {
     bg_village: 'ukraine_village_bg.jpg', // Запасне фото, якщо відео ще не завантажилось
     bg_bridge: 'crimean_bridge_bg.jpg',
     bg_sich: 'zaporozhska_sich_bg.jpg', // Запасне фото, якщо відео Запорозької Січі ще не завантажилось
+    khmelnychchyna_bg: 'khmelnychchyna_bg_6.jpg',
     flying_car: 'flying_car.png',
     future_bg_1: 'future_bg_1.jpg',
     future_bg_2: 'future_bg_2.jpg',
@@ -489,6 +490,7 @@ const LEVELS = [
         sky: ["#ff7e5f", "#feb47b"],
         ground: "#4a5d23",
         sceneType: "cossack_steppe",
+        bgKey: "khmelnychchyna_bg",
         flyingCar: false
     },
     {
