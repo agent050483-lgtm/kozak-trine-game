@@ -187,8 +187,8 @@ html, body {
 }
 
 #enemy-lore-img {
-    width: 92px;
-    height: 124px;
+    width: 146px;
+    height: 196px;
     object-fit: contain;
     flex-shrink: 0;
     background: rgba(43, 24, 10, 0.08);
@@ -256,7 +256,7 @@ html, body {
     padding: 7px 10px;
     font-size: 0.96rem;
     font-weight: 700;
-    background: rgba(92, 51, 23, 0.88);
+    background: rgba(92, 51, 23, 0.52);
     border-color: #5c3317;
 }
 
@@ -353,7 +353,7 @@ html, body {
 }
 
 button {
-    background: linear-gradient(to bottom, #8b1e1e, #5a0f0f);
+    background: linear-gradient(to bottom, rgba(139, 30, 30, 0.55), rgba(90, 15, 15, 0.55));
     color: #f4e4bc;
     border: 2px solid #d4af37;
     padding: 7px 14px;
@@ -361,7 +361,7 @@ button {
     font-size: 0.96rem;
     border-radius: 7px;
     cursor: pointer;
-    box-shadow: 0 3px 5px rgba(0,0,0,0.4);
+    box-shadow: 0 3px 5px rgba(0,0,0,0.3);
 }
 
 button:active {
@@ -433,7 +433,7 @@ button:active {
     height: 80px;
     font-size: 1.9rem;
     border-radius: 50%;
-    background: rgba(43, 24, 10, 0.88);
+    background: rgba(43, 24, 10, 0.48);
     border-width: 3px;
 }
 
@@ -455,7 +455,7 @@ button:active {
     justify-content: center;
     align-items: center;
     font-size: 1.35rem;
-    background: rgba(139, 30, 30, 0.92);
+    background: rgba(139, 30, 30, 0.52);
     border-width: 2.5px;
 }
 
@@ -474,7 +474,7 @@ button:active {
 .jump-act {
     width: 86px;
     height: 86px;
-    background: rgba(34, 85, 34, 0.92);
+    background: rgba(34, 85, 34, 0.52);
     border-width: 3px;
 }
 

@@ -988,8 +988,8 @@ function buildSixEnemiesForLevel(lvl, groundY, levelPlatforms) {
 
     return placements.map((pl, i) => {
         const template = pool[i % pool.length];
-        const ew = template.flying ? 86 : 82;
-        const eh = template.flying ? 74 : 130;
+        const ew = Math.round((template.flying ? 86 : 82) * 1.5);
+        const eh = Math.round((template.flying ? 74 : 130) * 1.5);
 
         let minBoundX = 200;
         let maxBoundX = LEVEL_WIDTH - 240;
