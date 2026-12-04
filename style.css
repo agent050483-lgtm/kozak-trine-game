@@ -242,9 +242,43 @@ canvas#gameCanvas {
   position: absolute;
   left: 16px;
   bottom: 108px;
-  width: 168px;
-  height: 168px;
+  width: 176px;
+  height: 176px;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+}
+
+.stick-base {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 124px;
+  height: 124px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 215, 0, 0.45);
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.35) 75%, rgba(0, 87, 183, 0.22) 100%);
   pointer-events: none;
+  z-index: 2;
+}
+
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  margin-left: -27px;
+  margin-top: -27px;
+  border-radius: 50%;
+  border: 2px solid #ffd700;
+  background: radial-gradient(circle at 35% 30%, #38bdf8, #0057b7 70%, #0b132b 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), inset 0 0 8px rgba(255, 215, 0, 0.45);
+  transform: translate(0px, 0px);
+  transition: transform 0.04s linear;
+  pointer-events: none;
+  z-index: 3;
 }
 
 .action-cluster {
@@ -287,15 +321,17 @@ canvas#gameCanvas {
 
 .dpad-btn {
   position: absolute;
-  width: 54px;
-  height: 54px;
-  font-size: 20px;
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+  opacity: 0.72;
+  z-index: 1;
 }
 
-.dpad-btn.up { top: 0; left: 57px; }
-.dpad-btn.down { bottom: 0; left: 57px; }
-.dpad-btn.left { top: 57px; left: 0; }
-.dpad-btn.right { top: 57px; right: 0; }
+.dpad-btn.up { top: 0; left: 66px; }
+.dpad-btn.down { bottom: 0; left: 66px; }
+.dpad-btn.left { top: 66px; left: 0; }
+.dpad-btn.right { top: 66px; right: 0; }
 
 .util-btn {
   width: 48px;

@@ -64,7 +64,10 @@
 
       <!-- Android / Touch Controls -->
       <div id="touch-controls" class="touch-controls" aria-label="Сенсорне керування">
-        <div class="dpad-cluster">
+        <div id="dpad-stick-zone" class="dpad-cluster">
+          <div id="stick-base" class="stick-base" aria-hidden="true">
+            <div id="stick-knob" class="stick-knob"></div>
+          </div>
           <button id="btn-up" class="touch-btn dpad-btn up" type="button" aria-label="Вперед">▲</button>
           <button id="btn-left" class="touch-btn dpad-btn left" type="button" aria-label="Вліво">◀</button>
           <button id="btn-right" class="touch-btn dpad-btn right" type="button" aria-label="Вправо">▶</button>
@@ -110,7 +113,7 @@
 
         <div class="controls-info">
           <p><strong>ПК:</strong> WASD — Рух | Миша / ← → — Огляд | ЛКМ / Пробіл — Постріл / Шабля | R — Перезарядка | 1/2/Q — Зброя</p>
-          <p><strong>Android:</strong> Кнопки руху та повороту зліва/справа, <strong>ВОГОНЬ</strong>, перезарядка, зміна зброї та ⛶ на весь екран</p>
+          <p><strong>Android:</strong> Круговий стік / кнопки руху зліва, поворот і <strong>ВОГОНЬ</strong> справа, перезарядка, зміна зброї та ⛶ на весь екран</p>
         </div>
         <button id="start-btn" class="btn-primary" type="button">У БІЙ ЗА ВОЛЮ!</button>
       </div>

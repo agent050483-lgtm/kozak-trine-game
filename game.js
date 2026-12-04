@@ -37,6 +37,7 @@ const SPRITE_FILES = [
   'sprite_enemy_present.png',
   'sprite_enemy_future.png',
   'sprite_pistol_past.png',
+  'sprite_pistol_hand.png',
   'sprite_pistol_present.png',
   'sprite_pistol_future.png',
   'sprite_saber_past.png',
@@ -134,7 +135,7 @@ const ERAS = [
     },
     pistolTitle: "КРЕМІННИЙ ПІСТОЛЬ",
     saberTitle: "БУЛАТНА ШАБЛЯ",
-    pistolSprite: "sprite_pistol_past.png",
+    pistolSprite: "sprite_pistol_hand.png",
     saberSprite: "sprite_saber_past.png",
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
@@ -791,17 +792,18 @@ function renderFirstPersonWeapon(ctx, W, H, era) {
 
   if (player.weapon === 'pistol') {
     const spriteImg = assets[era.pistolSprite];
-    const size = 340;
-    const drawX = W * 0.52 + bobX;
-    const drawY = H - size + 24 + bobY - recoil * 34;
+    const isHandSprite = era.pistolSprite === 'sprite_pistol_hand.png';
+    const size = isHandSprite ? 370 : 340;
+    const drawX = (isHandSprite ? W * 0.51 : W * 0.52) + bobX;
+    const drawY = (isHandSprite ? H - size + 34 : H - size + 24) + bobY - recoil * 34;
 
     if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
       ctx.drawImage(spriteImg, drawX, drawY, size, size);
     }
 
     if (recoil > 0.72) {
-      const flashX = drawX + size * 0.65;
-      const flashY = drawY + size * 0.14;
+      const flashX = isHandSprite ? drawX + size * 0.52 : drawX + size * 0.65;
+      const flashY = isHandSprite ? drawY + size * 0.12 : drawY + size * 0.14;
       ctx.fillStyle = currentEraIdx === 2 ? '#38bdf8' : '#fbbf24';
       ctx.beginPath();
       ctx.arc(flashX, flashY, 36, 0, Math.PI * 2);
@@ -1041,4 +1043,109 @@ update = function(dt) {
     triggerAttack();
   }
   _origUpdateV3(dt);
+};
+
+// === v5: 360-Degree Circular Stick on D-Pad & Updated Hand-with-Pistol Sprite ===
+const stickZone = document.getElementById('dpad-stick-zone');
+const stickKnob = document.getElementById('stick-knob');
+
+let stickPointerId = null;
+let stickVecX = 0; // -1..1 (left..right)
+let stickVecY = 0; // -1..1 (forward/up .. backward/down)
+const STICK_MAX_RADIUS = 38;
+
+function setStickKnobVisual(nx, ny) {
+  if (!stickKnob) return;
+  stickKnob.style.transform = `translate(${(nx * STICK_MAX_RADIUS).toFixed(1)}px, ${(ny * STICK_MAX_RADIUS).toFixed(1)}px)`;
+}
+
+function updateStickFromClientPos(clientX, clientY) {
+  if (!stickZone) return;
+  const rect = stickZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > STICK_MAX_RADIUS) {
+    dx = (dx / dist) * STICK_MAX_RADIUS;
+    dy = (dy / dist) * STICK_MAX_RADIUS;
+  }
+  const nx = dx / STICK_MAX_RADIUS;
+  const ny = dy / STICK_MAX_RADIUS;
+  const mag = Math.hypot(nx, ny);
+  if (mag < 0.12) {
+    stickVecX = 0;
+    stickVecY = 0;
+    setStickKnobVisual(0, 0);
+  } else {
+    stickVecX = nx;
+    stickVecY = ny;
+    setStickKnobVisual(nx, ny);
+  }
+}
+
+function resetStick() {
+  stickPointerId = null;
+  stickVecX = 0;
+  stickVecY = 0;
+  setStickKnobVisual(0, 0);
+}
+
+if (stickZone) {
+  stickZone.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    stickPointerId = e.pointerId;
+    if (stickZone.setPointerCapture) {
+      try { stickZone.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    updateStickFromClientPos(e.clientX, e.clientY);
+  });
+
+  stickZone.addEventListener('pointermove', (e) => {
+    if (stickPointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    updateStickFromClientPos(e.clientX, e.clientY);
+  });
+
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => {
+    stickZone.addEventListener(ev, (e) => {
+      if (stickPointerId !== null && e.pointerId !== undefined && e.pointerId !== stickPointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      resetStick();
+    });
+  });
+}
+
+const _origUpdateV4 = update;
+update = function(dt) {
+  const stickMag = Math.hypot(stickVecX, stickVecY);
+  if (stickMag > 0.05 && gameState === 'playing') {
+    const forwardAmt = -stickVecY; // up on stick => forward
+    const strafeAmt = stickVecX;   // right on stick => strafe right
+    const cos = Math.cos(player.dir);
+    const sin = Math.sin(player.dir);
+
+    let moveX = cos * forwardAmt - sin * strafeAmt;
+    let moveY = sin * forwardAmt + cos * strafeAmt;
+    const len = Math.hypot(moveX, moveY);
+    if (len > 0) {
+      const clampedScale = Math.min(1, stickMag);
+      moveX = (moveX / len) * player.moveSpeed * clampedScale * dt;
+      moveY = (moveY / len) * player.moveSpeed * clampedScale * dt;
+      player.bobTimer += dt * 10 * clampedScale;
+
+      const pad = 0.25;
+      if (currentMap[Math.floor(player.y)][Math.floor(player.x + moveX + Math.sign(moveX) * pad)] === 0) {
+        player.x += moveX;
+      }
+      if (currentMap[Math.floor(player.y + moveY + Math.sign(moveY) * pad)][Math.floor(player.x)] === 0) {
+        player.y += moveY;
+      }
+    }
+  }
+  _origUpdateV4(dt);
 };
