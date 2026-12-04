@@ -1,126 +1,96 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#1a120b">
-    <link rel="manifest" href="manifest.json">
-    <title>Гетьман 1.6</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOZAK STRIKE: Крізь Епохи</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <div id="rotate-warning">
-        <div class="warning-box">
-            <div class="rotate-top-title">гра платформер про історію УКРАЇНИ!</div>
-            <div class="rotate-icon">📱🔄</div>
-            <h2>🔱 ПОВЕРНІТЬ ТЕЛЕФОН ГОРИЗОНТАЛЬНО</h2>
-            <p>ДЛЯ ЗРУЧНОЇ ГРИ ПОВЕРНІТЬ ЕКРАН У ГОРИЗОНТАЛЬНЕ ПОЛОЖЕННЯ</p>
-            <div class="rotate-credits">Автор гри ВІТЬОК, Музика козака ШЕВРОНА</div>
-        </div>
-    </div>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
 
-    <div id="main-menu" class="overlay">
-        <div class="parchment menu-parchment">
-            <div class="vyshyvanka-strip"></div>
-            <div class="menu-top-bar">
-                <div class="title-with-trident">
-                    <span class="ua-trident" aria-hidden="true">🔱</span>
-                    <div>
-                        <h1>⚔️ Гетьман 1.6 (12 рівнів)</h1>
-                        <div class="motto-line">🇺🇦 «Шаблі про волю • Рабів до раю не пускають» 🌾</div>
-                    </div>
-                </div>
-                <button class="fs-btn" onclick="toggleFullscreen()">⛶ На весь екран</button>
-            </div>
-            <p class="subtitle">Ліво / Право • Драбини та Канати ▲▼ • 4 поверхи вгору • Увага: Горілка інвертує кнопки на 10с!</p>
-
-            <div class="era-tabs">
-                <button class="era-tab active" data-era="0" onclick="selectEraTab(0)">⚔️ I. Козацька доба (1–4)</button>
-                <button class="era-tab" data-era="1" onclick="selectEraTab(1)">🛡️ II. Сучасність та Війна (5–8)</button>
-                <button class="era-tab" data-era="2" onclick="selectEraTab(2)">🚀 III. Переможне Майбутнє (9–12)</button>
-            </div>
-
-            <div id="levels-grid" class="levels-grid"></div>
-            <div class="vyshyvanka-strip"></div>
-        </div>
-    </div>
-
-    <div id="history-modal" class="overlay hidden">
-        <div class="parchment modal-parchment">
-            <h2 id="history-title">Довідка рівня</h2>
-            <div class="modal-motto">🔱 «Шаблі про волю — рабів до раю не пускають!» 🇺🇦</div>
-            <p id="history-text"></p>
-            <button onclick="closeHistory()">До бою / Польоту!</button>
-        </div>
-    </div>
-
-    <div id="enemy-lore-modal" class="overlay hidden">
-        <div class="parchment modal-parchment enemy-lore-box">
-            <div class="lore-badge">📜 ІСТОРИЧНА ДОВІДКА ПРО ВОРОГА</div>
-            <div class="enemy-lore-content">
-                <img id="enemy-lore-img" src="" alt="Ворог">
-                <div class="enemy-lore-details">
-                    <h2 id="enemy-lore-name">Ворог</h2>
-                    <div id="enemy-lore-country" class="lore-meta"></div>
-                    <div id="enemy-lore-weapon" class="lore-meta"></div>
-                    <p id="enemy-lore-desc"></p>
-                </div>
-            </div>
-            <button onclick="closeEnemyLore()">Продовжити бій ⚔️</button>
-        </div>
-    </div>
-
-    <div id="end-modal" class="overlay hidden">
-        <div class="parchment modal-parchment">
-            <h2 id="end-title">Рівень завершено</h2>
-            <div class="modal-motto">🔱 «Шаблі про волю — рабів до раю не пускають!» 🇺🇦</div>
-            <p id="end-text"></p>
-            <div class="modal-actions">
-                <button id="next-level-btn" onclick="goNextLevel()">Наступний рівень ▶</button>
-                <button onclick="returnToMenu()">Меню рівнів</button>
-            </div>
-        </div>
-    </div>
-
+    <!-- HUD -->
     <div id="hud" class="hidden">
-        <div class="hud-left">
-            <span class="hud-trident">🔱</span>
-            <div id="hp-bar">❤️❤️❤️❤️</div>
-            <div id="level-label">Рівень 1</div>
-            <div id="mode-label">Епоха: Козацька</div>
-            <div id="drunk-badge" class="hidden" style="background:#b71c1c;color:#fff;padding:2px 8px;border-radius:6px;border:1px solid #ffd700;">🍾 НАВПАКИ: 10с</div>
+      <div class="hud-top">
+        <div class="hud-box">
+          <span class="label">ЕПОХА</span>
+          <span id="era-display" class="value">I. МИНУЛЕ: СІЧ</span>
         </div>
-        <div class="hud-right">
-            <span class="hud-item-badge"><img id="hud-knife-icon" class="hud-icon" src="knife_sprite.png" alt=""> Ножі: <b id="knife-count">3</b></span>
-            <span class="hud-item-badge"><img id="hud-pistol-icon" class="hud-icon" src="pistol_sprite.png" alt=""> Пістоль: <b id="pistol-ammo">2</b></span>
-            <button id="btn-mute" class="menu-btn" onclick="toggleMute()" title="Звук / Музика">🔊</button>
-            <button class="menu-btn" onclick="toggleFullscreen()" title="Повний екран">⛶</button>
-            <button class="menu-btn" onclick="returnToMenu()" title="Меню">☰</button>
+        <div class="hud-box">
+          <span class="label">ВОРОГИ</span>
+          <span id="enemies-display" class="value">0 / 0</span>
         </div>
+        <div class="hud-box">
+          <span class="label">РАХУНОК</span>
+          <span id="score-display" class="value">0</span>
+        </div>
+      </div>
+
+      <!-- Crosshair -->
+      <div id="crosshair">
+        <div class="ch-line top"></div>
+        <div class="ch-line bottom"></div>
+        <div class="ch-line left"></div>
+        <div class="ch-line right"></div>
+        <div class="ch-dot"></div>
+      </div>
+
+      <!-- Hitmarker -->
+      <div id="hitmarker" class="hidden">✕</div>
+
+      <!-- Damage flash -->
+      <div id="damage-flash"></div>
+
+      <!-- Minimap -->
+      <canvas id="minimap" width="150" height="150"></canvas>
+
+      <div class="hud-bottom">
+        <div class="hud-box health-box">
+          <span class="label">ЗДОРОВ'Я КОЗАКА</span>
+          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+          <span id="hp-text" class="value">100</span>
+        </div>
+
+        <div class="hud-box weapon-box">
+          <span class="label">ЗБРОЯ [1 / 2 або Q]</span>
+          <span id="weapon-name" class="value">ПІСТОЛЬ</span>
+          <span id="ammo-display" class="ammo">7 / 7</span>
+        </div>
+      </div>
     </div>
 
-    <canvas id="gameCanvas"></canvas>
-
-    <div id="mobile-controls" class="hidden">
-        <div class="dpad">
-            <button id="btn-left">◀</button>
-            <button id="btn-right">▶</button>
-            <div class="ladder-btns">
-                <button id="btn-up">▲</button>
-                <button id="btn-down">▼</button>
-            </div>
+    <!-- Main Menu -->
+    <div id="menu-screen" class="overlay">
+      <div class="panel">
+        <div class="trident">🔱</div>
+        <h1>KOZAK STRIKE</h1>
+        <p class="subtitle">ТАКТИЧНИЙ ШУТЕР • 3 ЕПОХИ УКРАЇНИ</p>
+        <div class="era-list">
+          <div class="era-card"><strong>I. МИНУЛЕ:</strong> Запорізька Січ</div>
+          <div class="era-card"><strong>II. СЬОГОДЕННЯ:</strong> Фортеця</div>
+          <div class="era-card"><strong>III. МАЙБУТНЄ:</strong> Кібер-Київ 2099</div>
         </div>
-        <div class="actions">
-            <button id="btn-knife" class="act-btn"><img class="btn-sprite" src="knife_sprite.png" alt=""><small>Ніж</small></button>
-            <button id="btn-pistol" class="act-btn"><img class="btn-sprite" src="pistol_sprite.png" alt=""><small>Вогонь</small></button>
-            <button id="btn-saber" class="act-btn main-act"><img class="btn-sprite" src="saber_sprite.png" alt=""><small>Шабля</small></button>
-            <button id="btn-jump" class="act-btn jump-act">⬆️<small id="jump-label">Стрибок</small></button>
+        <div class="controls-info">
+          <p><strong>WASD</strong> — Рух | <strong>Миша</strong> — Огляд (клік для захоплення)</p>
+          <p><strong>ЛКМ / Пробіл</strong> — Постріл / Удар шаблею | <strong>R</strong> — Перезарядка</p>
+          <p><strong>1</strong> — Пістоль | <strong>2</strong> — Козацька Шабля | <strong>Q</strong> — Зміна зброї</p>
         </div>
+        <button id="start-btn" class="btn-primary">У БІЙ ЗА ВОЛЮ!</button>
+      </div>
     </div>
 
-    <script src="game.js"></script>
+    <!-- Transition / Victory / Game Over Screen -->
+    <div id="status-screen" class="overlay hidden">
+      <div class="panel">
+        <h2 id="status-title">ЕПОХУ ЗАЧИЩЕНО!</h2>
+        <p id="status-desc">Перехід у наступний вимір часу...</p>
+        <p id="status-score" class="score-final"></p>
+        <button id="next-btn" class="btn-primary">ДАЛІ</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
 </body>
 </html>
