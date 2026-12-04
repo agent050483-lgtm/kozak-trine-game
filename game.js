@@ -1,4 +1,4 @@
-// KOZAK STRIKE: Крізь Епохи (v2 — з кастомними спрайтами та текстурами)
+// KOZAK STRIKE: Крізь Епохи (v3 — з ворогами-мутантами з аркуша спрайтів)
 // 3D Raycasting FPS (Counter-Strike style tactical shooter)
 
 const canvas = document.getElementById('gameCanvas');
@@ -26,8 +26,13 @@ const statusScore = document.getElementById('status-score');
 const nextBtn = document.getElementById('next-btn');
 const startBtn = document.getElementById('start-btn');
 
-// Sprite & Texture Loader
+// Sprite & Texture Loader (all files in root directory, no subfolders)
 const SPRITE_FILES = [
+  'sprite_mutant_rifle.png',
+  'sprite_mutant_mg.png',
+  'sprite_mutant_sniper.png',
+  'sprite_mutant_shield.png',
+  'sprite_mutant_rpg.png',
   'sprite_enemy_past.png',
   'sprite_enemy_present.png',
   'sprite_enemy_future.png',
@@ -112,11 +117,11 @@ function playSound(type) {
   }
 }
 
-// 3 Eras of Ukraine Configuration
+// 3 Eras of Ukraine Configuration with Mutant Soldiers
 const ERAS = [
   {
     name: "I. МИНУЛЕ: ЗАПОРІЗЬКА СІЧ",
-    subtitle: "Оборона козацької твердині від яничарів та найманців",
+    subtitle: "Козак проти мутантів-окупантів на рубежах Січі",
     skyTop: "#1e3a5f",
     skyBottom: "#60a5fa",
     floorTop: "#3f2e21",
@@ -129,7 +134,6 @@ const ERAS = [
     },
     pistolTitle: "КРЕМІННИЙ ПІСТОЛЬ",
     saberTitle: "БУЛАТНА ШАБЛЯ",
-    enemySprite: "sprite_enemy_past.png",
     pistolSprite: "sprite_pistol_past.png",
     saberSprite: "sprite_saber_past.png",
     map: [
@@ -152,17 +156,17 @@ const ERAS = [
     ],
     playerStart: { x: 2.5, y: 2.5, dir: 0 },
     enemies: [
-      { x: 8.5, y: 2.5, hp: 60, speed: 1.5, damage: 10 },
-      { x: 13.5, y: 3.5, hp: 60, speed: 1.6, damage: 10 },
-      { x: 6.5, y: 6.5, hp: 75, speed: 1.4, damage: 12 },
-      { x: 12.5, y: 8.5, hp: 60, speed: 1.7, damage: 10 },
-      { x: 4.5, y: 11.5, hp: 75, speed: 1.5, damage: 12 },
-      { x: 13.5, y: 13.5, hp: 90, speed: 1.6, damage: 15 }
+      { x: 8.5, y: 2.5, hp: 60, speed: 1.5, damage: 10, sprite: "sprite_mutant_rifle.png" },
+      { x: 13.5, y: 3.5, hp: 70, speed: 1.4, damage: 12, sprite: "sprite_mutant_shield.png" },
+      { x: 6.5, y: 6.5, hp: 65, speed: 1.6, damage: 12, sprite: "sprite_mutant_rifle.png" },
+      { x: 12.5, y: 8.5, hp: 60, speed: 1.5, damage: 14, sprite: "sprite_mutant_sniper.png" },
+      { x: 4.5, y: 11.5, hp: 75, speed: 1.4, damage: 12, sprite: "sprite_mutant_mg.png" },
+      { x: 13.5, y: 13.5, hp: 90, speed: 1.5, damage: 16, sprite: "sprite_mutant_rpg.png" }
     ]
   },
   {
     name: "II. СЬОГОДЕННЯ: ФОРТЕЦЯ",
-    subtitle: "Зачистка промзони та утримання рубежу сучасної України",
+    subtitle: "Зачистка укріплень сучасної України від мутантів-штурмовиків",
     skyTop: "#1f2937",
     skyBottom: "#64748b",
     floorTop: "#334155",
@@ -175,7 +179,6 @@ const ERAS = [
     },
     pistolTitle: "ТАКТИЧНИЙ ПІСТОЛЬ ФОРТ",
     saberTitle: "ТАКТИЧНА ШАБЛЯ-КЛИНОК",
-    enemySprite: "sprite_enemy_present.png",
     pistolSprite: "sprite_pistol_present.png",
     saberSprite: "sprite_saber_present.png",
     map: [
@@ -198,18 +201,18 @@ const ERAS = [
     ],
     playerStart: { x: 1.8, y: 1.8, dir: 0.4 },
     enemies: [
-      { x: 7.5, y: 2.5, hp: 75, speed: 1.8, damage: 12 },
-      { x: 13.5, y: 2.5, hp: 75, speed: 1.9, damage: 12 },
-      { x: 4.5, y: 6.5, hp: 90, speed: 1.7, damage: 14 },
-      { x: 11.5, y: 7.5, hp: 80, speed: 1.9, damage: 12 },
-      { x: 3.5, y: 12.5, hp: 90, speed: 1.8, damage: 15 },
-      { x: 12.5, y: 11.5, hp: 100, speed: 1.9, damage: 15 },
-      { x: 13.5, y: 13.5, hp: 110, speed: 2.0, damage: 16 }
+      { x: 7.5, y: 2.5, hp: 75, speed: 1.7, damage: 12, sprite: "sprite_mutant_rifle.png" },
+      { x: 13.5, y: 2.5, hp: 85, speed: 1.6, damage: 14, sprite: "sprite_mutant_mg.png" },
+      { x: 4.5, y: 6.5, hp: 95, speed: 1.5, damage: 13, sprite: "sprite_mutant_shield.png" },
+      { x: 11.5, y: 7.5, hp: 75, speed: 1.8, damage: 15, sprite: "sprite_mutant_sniper.png" },
+      { x: 3.5, y: 12.5, hp: 90, speed: 1.7, damage: 16, sprite: "sprite_mutant_rpg.png" },
+      { x: 12.5, y: 11.5, hp: 100, speed: 1.6, damage: 14, sprite: "sprite_mutant_mg.png" },
+      { x: 13.5, y: 13.5, hp: 110, speed: 1.7, damage: 18, sprite: "sprite_mutant_rpg.png" }
     ]
   },
   {
     name: "III. МАЙБУТНЄ: КІБЕР-КИЇВ 2099",
-    subtitle: "Оборона орбітального купола від бойових дронів та кіборгів",
+    subtitle: "Оборона Кібер-Києва від мутантів-штурмовиків усіх класів",
     skyTop: "#090d16",
     skyBottom: "#1e1b4b",
     floorTop: "#0f172a",
@@ -222,7 +225,6 @@ const ERAS = [
     },
     pistolTitle: "ПЛАЗМО-ПІСТОЛЬ «СІЧ-99»",
     saberTitle: "ЕНЕРГО-ШАБЛЯ «БЛИСКАВКА»",
-    enemySprite: "sprite_enemy_future.png",
     pistolSprite: "sprite_pistol_future.png",
     saberSprite: "sprite_saber_future.png",
     map: [
@@ -245,14 +247,14 @@ const ERAS = [
     ],
     playerStart: { x: 2.0, y: 2.0, dir: 0.7 },
     enemies: [
-      { x: 8.5, y: 2.0, hp: 90, speed: 2.1, damage: 14 },
-      { x: 13.5, y: 2.5, hp: 90, speed: 2.2, damage: 14 },
-      { x: 4.5, y: 7.5, hp: 100, speed: 2.0, damage: 16 },
-      { x: 11.5, y: 7.5, hp: 100, speed: 2.0, damage: 16 },
-      { x: 3.5, y: 13.0, hp: 110, speed: 2.2, damage: 16 },
-      { x: 12.5, y: 13.0, hp: 110, speed: 2.2, damage: 16 },
-      { x: 8.0, y: 11.5, hp: 130, speed: 2.1, damage: 18 },
-      { x: 14.0, y: 14.0, hp: 150, speed: 2.3, damage: 20 }
+      { x: 8.5, y: 2.0, hp: 90, speed: 1.9, damage: 14, sprite: "sprite_mutant_rifle.png" },
+      { x: 13.5, y: 2.5, hp: 100, speed: 1.8, damage: 16, sprite: "sprite_mutant_sniper.png" },
+      { x: 4.5, y: 7.5, hp: 115, speed: 1.7, damage: 15, sprite: "sprite_mutant_shield.png" },
+      { x: 11.5, y: 7.5, hp: 105, speed: 1.8, damage: 16, sprite: "sprite_mutant_mg.png" },
+      { x: 3.5, y: 13.0, hp: 110, speed: 1.9, damage: 18, sprite: "sprite_mutant_rpg.png" },
+      { x: 12.5, y: 13.0, hp: 115, speed: 1.8, damage: 16, sprite: "sprite_mutant_shield.png" },
+      { x: 8.0, y: 11.5, hp: 125, speed: 1.9, damage: 18, sprite: "sprite_mutant_mg.png" },
+      { x: 14.0, y: 14.0, hp: 150, speed: 2.0, damage: 22, sprite: "sprite_mutant_rpg.png" }
     ]
   }
 ];
@@ -604,7 +606,7 @@ function update(dt) {
   }
 }
 
-// Rendering (Textured 3D Raycaster + PNG Sprites + Cossack First-Person Weapons + Minimap)
+// Rendering (Textured 3D Raycaster + Mutant PNG Sprites + Cossack First-Person Weapons + Minimap)
 function render() {
   const era = ERAS[currentEraIdx];
   const W = canvas.width;
@@ -683,7 +685,6 @@ function render() {
       ? (sideDistX - deltaDistX)
       : (sideDistY - deltaDistY);
 
-    // Exact wall hit coordinate for texture mapping
     let wallX = side === 0
       ? player.y + perpWallDist * rayDirY
       : player.x + perpWallDist * rayDirX;
@@ -709,14 +710,13 @@ function render() {
       ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
     }
 
-    // Side & distance fog shading
     const sideDark = side === 1 ? 0.18 : 0;
     const fog = Math.min(0.82, correctedDist / 16 + sideDark);
     ctx.fillStyle = `rgba(0, 0, 0, ${fog})`;
     ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
   }
 
-  // Render Enemies (Sorted far to near)
+  // Render Mutant Enemies (Sorted far to near)
   const sortedEnemies = enemies
     .filter(e => e.alive)
     .map(e => ({
@@ -739,13 +739,13 @@ function render() {
       if (perpDist < 0.3) continue;
 
       const screenX = (0.5 + spriteAngle / player.fov) * W;
-      const spriteH = Math.min(H * 1.25, (H / perpDist) * 0.9);
-      const spriteW = spriteH * 0.8;
+      const spriteH = Math.min(H * 1.25, (H / perpDist) * 0.92);
+      const spriteW = spriteH * 0.85;
       const spriteTop = (H - spriteH) / 2 + (H / perpDist) * 0.06;
 
       const centerStrip = Math.floor(screenX / stripWidth);
       if (centerStrip >= 0 && centerStrip < numRays && perpDist < zBuffer[centerStrip]) {
-        drawEnemySprite(ctx, screenX, spriteTop, spriteW, spriteH, e, era);
+        drawEnemySprite(ctx, screenX, spriteTop, spriteW, spriteH, e);
       }
     }
   }
@@ -757,9 +757,9 @@ function render() {
   renderMinimap();
 }
 
-function drawEnemySprite(ctx, cx, top, w, h, enemy, era) {
+function drawEnemySprite(ctx, cx, top, w, h, enemy) {
   ctx.save();
-  const spriteImg = assets[era.enemySprite];
+  const spriteImg = assets[enemy.sprite] || assets['sprite_mutant_rifle.png'];
 
   if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
     if (enemy.hitFlash > 0) {
@@ -775,9 +775,9 @@ function drawEnemySprite(ctx, cx, top, w, h, enemy, era) {
   // Enemy HP Bar
   const hpPct = Math.max(0, enemy.hp / enemy.maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(cx - w * 0.28, top - 10, w * 0.56, 6);
+  ctx.fillRect(cx - w * 0.26, top - 10, w * 0.52, 6);
   ctx.fillStyle = '#ef4444';
-  ctx.fillRect(cx - w * 0.28, top - 10, w * 0.56 * hpPct, 6);
+  ctx.fillRect(cx - w * 0.26, top - 10, w * 0.52 * hpPct, 6);
 
   ctx.restore();
 }
@@ -799,7 +799,6 @@ function renderFirstPersonWeapon(ctx, W, H, era) {
       ctx.drawImage(spriteImg, drawX, drawY, size, size);
     }
 
-    // Muzzle flash on shot
     if (recoil > 0.72) {
       const flashX = drawX + size * 0.65;
       const flashY = drawY + size * 0.14;
@@ -813,7 +812,6 @@ function renderFirstPersonWeapon(ctx, W, H, era) {
       ctx.fill();
     }
   } else {
-    // Козацька Шабля (Cossack Saber Sprite)
     const spriteImg = assets[era.saberSprite];
     const size = 360;
     const slashAngle = recoil > 0 ? -0.95 + recoil * 1.25 : 0;
