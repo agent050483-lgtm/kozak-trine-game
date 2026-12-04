@@ -882,3 +882,163 @@ function gameLoop(timestamp) {
 
   requestAnimationFrame(gameLoop);
 }
+
+// === v4: Level Selection in Menu, Android Touch Controls & Fullscreen Button ===
+const eraCards = document.querySelectorAll('.era-card');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+
+let selectedStartEra = 0;
+let touchTurnLeft = false;
+let touchTurnRight = false;
+let touchFiring = false;
+let lastTouchX = null;
+
+eraCards.forEach((card) => {
+  card.addEventListener('click', () => {
+    const idx = parseInt(card.getAttribute('data-era'), 10);
+    if (!isNaN(idx) && ERAS[idx]) {
+      selectedStartEra = idx;
+      eraCards.forEach((c) => c.classList.remove('selected'));
+      card.classList.add('selected');
+    }
+  });
+});
+
+// Override startBtn click to launch selected era/level
+startBtn.onclick = null;
+startBtn.addEventListener('click', (e) => {
+  e.stopImmediatePropagation();
+  score = 0;
+  currentEraIdx = selectedStartEra;
+  loadEra(currentEraIdx);
+  startPlaying();
+});
+
+// Fullscreen toggle helper
+function toggleFullscreen() {
+  const target = document.getElementById('game-container') || document.documentElement;
+  const isFs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!isFs) {
+    if (target.requestFullscreen) {
+      target.requestFullscreen().catch(() => {});
+    } else if (target.webkitRequestFullscreen) {
+      target.webkitRequestFullscreen();
+    }
+  } else {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  }
+}
+
+if (fullscreenBtn) {
+  fullscreenBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFullscreen();
+  });
+}
+
+function bindHoldButton(btnId, onStateChange) {
+  const el = document.getElementById(btnId);
+  if (!el) return;
+
+  const setActive = (active) => {
+    if (active) el.classList.add('active');
+    else el.classList.remove('active');
+    onStateChange(active);
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActive(true);
+  });
+
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+    el.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setActive(false);
+    });
+  });
+}
+
+bindHoldButton('btn-up', (active) => { keys['KeyW'] = active; });
+bindHoldButton('btn-down', (active) => { keys['KeyS'] = active; });
+bindHoldButton('btn-left', (active) => { keys['KeyA'] = active; });
+bindHoldButton('btn-right', (active) => { keys['KeyD'] = active; });
+bindHoldButton('btn-turn-left', (active) => { touchTurnLeft = active; });
+bindHoldButton('btn-turn-right', (active) => { touchTurnRight = active; });
+
+const btnFire = document.getElementById('btn-fire');
+if (btnFire) {
+  btnFire.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    touchFiring = true;
+    btnFire.classList.add('active');
+    if (gameState === 'playing') triggerAttack();
+  });
+
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => {
+    btnFire.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      touchFiring = false;
+      btnFire.classList.remove('active');
+    });
+  });
+}
+
+const btnReload = document.getElementById('btn-reload');
+if (btnReload) {
+  btnReload.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (gameState === 'playing') reloadPistol();
+  });
+}
+
+const btnSwap = document.getElementById('btn-swap');
+if (btnSwap) {
+  btnSwap.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (gameState === 'playing') {
+      switchWeapon(player.weapon === 'pistol' ? 'saber' : 'pistol');
+    }
+  });
+}
+
+// Touch drag look on canvas for Android screens
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length > 0) {
+    lastTouchX = e.touches[0].clientX;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (gameState === 'playing' && e.touches.length > 0 && lastTouchX !== null) {
+    const curX = e.touches[0].clientX;
+    const dx = curX - lastTouchX;
+    player.dir += dx * 0.0085;
+    lastTouchX = curX;
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', () => {
+  lastTouchX = null;
+}, { passive: true });
+
+// Enhance update loop with touch turning & continuous fire when holding FIRE
+const _origUpdateV3 = update;
+update = function(dt) {
+  if (touchTurnLeft) player.dir -= player.rotSpeed * 1.15 * dt;
+  if (touchTurnRight) player.dir += player.rotSpeed * 1.15 * dt;
+  if (touchFiring && gameState === 'playing' && player.attackCooldown <= 0 && !player.reloading) {
+    triggerAttack();
+  }
+  _origUpdateV3(dt);
+};

@@ -2,13 +2,16 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KOZAK STRIKE: Крізь Епохи</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="game-container">
     <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+    <!-- Fullscreen toggle button (always accessible on desktop & Android) -->
+    <button id="fullscreen-btn" class="fullscreen-btn" type="button" title="На весь екран" aria-label="На весь екран">⛶</button>
 
     <!-- HUD -->
     <div id="hud" class="hidden">
@@ -58,6 +61,26 @@
           <span id="ammo-display" class="ammo">7 / 7</span>
         </div>
       </div>
+
+      <!-- Android / Touch Controls -->
+      <div id="touch-controls" class="touch-controls" aria-label="Сенсорне керування">
+        <div class="dpad-cluster">
+          <button id="btn-up" class="touch-btn dpad-btn up" type="button" aria-label="Вперед">▲</button>
+          <button id="btn-left" class="touch-btn dpad-btn left" type="button" aria-label="Вліво">◀</button>
+          <button id="btn-right" class="touch-btn dpad-btn right" type="button" aria-label="Вправо">▶</button>
+          <button id="btn-down" class="touch-btn dpad-btn down" type="button" aria-label="Назад">▼</button>
+        </div>
+
+        <div class="action-cluster">
+          <div class="utility-row">
+            <button id="btn-turn-left" class="touch-btn util-btn" type="button" aria-label="Поворот вліво">↺</button>
+            <button id="btn-turn-right" class="touch-btn util-btn" type="button" aria-label="Поворот вправо">↻</button>
+            <button id="btn-reload" class="touch-btn util-btn" type="button" aria-label="Перезарядка">R</button>
+            <button id="btn-swap" class="touch-btn util-btn" type="button" aria-label="Зміна зброї">Q</button>
+          </div>
+          <button id="btn-fire" class="touch-btn fire-btn" type="button" aria-label="Вогонь">ВОГОНЬ</button>
+        </div>
+      </div>
     </div>
 
     <!-- Main Menu -->
@@ -65,18 +88,31 @@
       <div class="panel">
         <div class="trident">🔱</div>
         <h1>KOZAK STRIKE</h1>
-        <p class="subtitle">ТАКТИЧНИЙ ШУТЕР • 3 ЕПОХИ УКРАЇНИ</p>
-        <div class="era-list">
-          <div class="era-card"><strong>I. МИНУЛЕ:</strong> Запорізька Січ</div>
-          <div class="era-card"><strong>II. СЬОГОДЕННЯ:</strong> Фортеця</div>
-          <div class="era-card"><strong>III. МАЙБУТНЄ:</strong> Кібер-Київ 2099</div>
+        <p class="subtitle">ТАКТИЧНИЙ ШУТЕР • ВИБІР ЕПОХИ ТА РІВНЯ</p>
+
+        <div class="level-selector">
+          <span class="selector-label">ОБИРАЙ ЕПОХУ / РІВЕНЬ:</span>
+          <div class="era-list" id="era-select-list">
+            <button class="era-card selected" data-era="0" type="button">
+              <strong>I. МИНУЛЕ</strong>
+              Запорізька Січ
+            </button>
+            <button class="era-card" data-era="1" type="button">
+              <strong>II. СЬОГОДЕННЯ</strong>
+              Фортеця
+            </button>
+            <button class="era-card" data-era="2" type="button">
+              <strong>III. МАЙБУТНЄ</strong>
+              Кібер-Київ 2099
+            </button>
+          </div>
         </div>
+
         <div class="controls-info">
-          <p><strong>WASD</strong> — Рух | <strong>Миша</strong> — Огляд (клік для захоплення)</p>
-          <p><strong>ЛКМ / Пробіл</strong> — Постріл / Удар шаблею | <strong>R</strong> — Перезарядка</p>
-          <p><strong>1</strong> — Пістоль | <strong>2</strong> — Козацька Шабля | <strong>Q</strong> — Зміна зброї</p>
+          <p><strong>ПК:</strong> WASD — Рух | Миша / ← → — Огляд | ЛКМ / Пробіл — Постріл / Шабля | R — Перезарядка | 1/2/Q — Зброя</p>
+          <p><strong>Android:</strong> Кнопки руху та повороту зліва/справа, <strong>ВОГОНЬ</strong>, перезарядка, зміна зброї та ⛶ на весь екран</p>
         </div>
-        <button id="start-btn" class="btn-primary">У БІЙ ЗА ВОЛЮ!</button>
+        <button id="start-btn" class="btn-primary" type="button">У БІЙ ЗА ВОЛЮ!</button>
       </div>
     </div>
 
@@ -86,7 +122,7 @@
         <h2 id="status-title">ЕПОХУ ЗАЧИЩЕНО!</h2>
         <p id="status-desc">Перехід у наступний вимір часу...</p>
         <p id="status-score" class="score-final"></p>
-        <button id="next-btn" class="btn-primary">ДАЛІ</button>
+        <button id="next-btn" class="btn-primary" type="button">ДАЛІ</button>
       </div>
     </div>
   </div>
