@@ -56,6 +56,143 @@ for (const file of SPRITE_FILES) {
   assets[file] = img;
 }
 
+// === Генеровані текстури та рука з вишиванкою (тільки для I епохи) ===
+function createVillageWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+
+  // Солом'яна стріха зверху
+  g.fillStyle = '#ca8a04';
+  g.fillRect(0, 0, 64, 18);
+  g.fillStyle = '#a16207';
+  for (let x = 0; x < 64; x += 4) {
+    g.fillRect(x, 0, 2, 18);
+  }
+  g.fillStyle = '#713f12';
+  g.fillRect(0, 17, 64, 2);
+
+  // Білена глиняна стіна хати
+  g.fillStyle = '#f8fafc';
+  g.fillRect(0, 19, 64, 33);
+
+  // Вікно з блакитними віконницями
+  g.fillStyle = '#0284c7';
+  g.fillRect(20, 25, 24, 18);
+  g.fillStyle = '#bae6fd';
+  g.fillRect(24, 28, 7, 12);
+  g.fillRect(33, 28, 7, 12);
+
+  // Призьба знизу
+  g.fillStyle = '#9a3412';
+  g.fillRect(0, 52, 64, 12);
+  return c;
+}
+
+function createFenceWallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+
+  g.fillStyle = '#60a5fa';
+  g.fillRect(0, 0, 64, 24);
+
+  g.fillStyle = '#78350f';
+  g.fillRect(0, 24, 64, 40);
+  g.fillStyle = '#92400e';
+  for (let y = 26; y < 64; y += 6) {
+    g.fillRect(0, y, 64, 3);
+  }
+  for (let x = 4; x < 64; x += 12) {
+    g.fillStyle = '#451a03';
+    g.fillRect(x, 22, 3, 42);
+  }
+  g.fillStyle = '#facc15';
+  g.beginPath();
+  g.arc(32, 18, 7, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#422006';
+  g.beginPath();
+  g.arc(32, 18, 3.5, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
+
+function createVyshyvankaPistolSprite() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+
+  // Рукав білої вишиванки
+  g.fillStyle = '#f1f5f9';
+  g.beginPath();
+  g.moveTo(122, 256);
+  g.lineTo(136, 178);
+  g.lineTo(222, 178);
+  g.lineTo(244, 256);
+  g.closePath();
+  g.fill();
+
+  g.fillStyle = '#cbd5e1';
+  g.fillRect(148, 198, 6, 58);
+  g.fillRect(198, 198, 6, 58);
+
+  // Манжет із червоно-чорною вишивкою
+  g.fillStyle = '#ffffff';
+  g.fillRect(134, 172, 90, 20);
+  g.strokeStyle = '#94a3b8';
+  g.strokeRect(134, 172, 90, 20);
+
+  for (let x = 140; x <= 212; x += 14) {
+    g.fillStyle = '#dc2626';
+    g.beginPath();
+    g.moveTo(x + 5, 175);
+    g.lineTo(x + 10, 182);
+    g.lineTo(x + 5, 189);
+    g.lineTo(x, 182);
+    g.closePath();
+    g.fill();
+
+    g.fillStyle = '#0f172a';
+    g.fillRect(x + 4, 180, 2, 4);
+    g.fillRect(x + 3, 181, 4, 2);
+  }
+
+  // Кисть руки козака
+  g.fillStyle = '#d99b66';
+  g.beginPath();
+  g.roundRect(142, 134, 66, 40, 12);
+  g.fill();
+  g.strokeStyle = '#9a6338';
+  g.lineWidth = 2;
+  g.stroke();
+
+  // Рукоять і ствол кремінного пістоля
+  g.fillStyle = '#78350f';
+  g.fillRect(156, 118, 34, 26);
+
+  g.fillStyle = '#334155';
+  g.fillRect(158, 38, 28, 84);
+  g.fillStyle = '#64748b';
+  g.fillRect(164, 38, 10, 84);
+
+  g.fillStyle = '#eab308';
+  g.fillRect(156, 44, 32, 6);
+  g.fillRect(156, 86, 32, 6);
+  g.fillRect(186, 96, 12, 16);
+
+  return c;
+}
+
+const VILLAGE_HUT_TEX = createVillageWallTexture();
+const VILLAGE_FENCE_TEX = createFenceWallTexture();
+const VYSHYVANKA_PISTOL_CANVAS = createVyshyvankaPistolSprite();
+let wallDecals = [];
+
+
 // Audio Synthesizer (Web Audio API)
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
@@ -128,6 +265,7 @@ const ERAS = [
     floorTop: "#3f2e21",
     floorBottom: "#261b12",
     wallTex: "tex_wall_past.png",
+    useVyshyvankaHand: true,
     wallColors: {
       1: ["#8b5a2b", "#6e4720"],
       2: ["#a16207", "#784905"],
@@ -163,6 +301,53 @@ const ERAS = [
       { x: 12.5, y: 8.5, hp: 60, speed: 1.5, damage: 14, sprite: "sprite_mutant_sniper.png" },
       { x: 4.5, y: 11.5, hp: 75, speed: 1.4, damage: 12, sprite: "sprite_mutant_mg.png" },
       { x: 13.5, y: 13.5, hp: 90, speed: 1.5, damage: 16, sprite: "sprite_mutant_rpg.png" }
+    ]
+  },
+  {
+    name: "I-Б. КОЗАЦЬКЕ УКРАЇНСЬКЕ СЕЛО",
+    subtitle: "Оборона рідного села, білених хат та тинів від загарбників",
+    skyTop: "#0284c7",
+    skyBottom: "#bae6fd",
+    floorTop: "#4d7c0f",
+    floorBottom: "#365314",
+    wallTex: "village_hut",
+    altWallTex: "village_fence",
+    useVyshyvankaHand: false,
+    wallColors: {
+      1: ["#f8fafc", "#e2e8f0"],
+      2: ["#92400e", "#78350f"],
+      3: ["#0057b7", "#ffd700"]
+    },
+    pistolTitle: "КОЗАЦЬКИЙ САМОПАЛ",
+    saberTitle: "ШАБЛЯ-КРИЛАТКА",
+    pistolSprite: "sprite_pistol_present.png",
+    saberSprite: "sprite_saber_past.png",
+    map: [
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,3,2],
+      [2,0,1,1,0,0,2,2,0,0,1,1,0,0,0,2],
+      [2,0,1,1,0,0,0,0,0,0,1,1,0,0,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,0,0,2,0,2],
+      [2,0,0,2,0,0,1,3,1,0,0,0,0,2,0,2],
+      [2,0,0,2,0,0,1,0,1,0,0,2,0,0,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,2,0,0,0,2],
+      [2,0,1,1,0,0,0,2,2,0,0,0,0,1,1,2],
+      [2,0,1,1,0,0,0,0,0,0,0,0,0,1,1,2],
+      [2,0,0,0,0,2,0,0,0,0,2,0,0,0,0,2],
+      [2,0,0,0,0,2,0,0,1,1,2,0,0,0,0,2],
+      [2,3,0,0,0,0,0,0,1,1,0,0,0,2,0,2],
+      [2,0,0,2,2,0,0,0,0,0,0,0,0,2,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+    ],
+    playerStart: { x: 1.8, y: 1.8, dir: 0.3 },
+    enemies: [
+      { x: 8.5, y: 2.0, hp: 65, speed: 1.5, damage: 10, sprite: "sprite_mutant_rifle.png" },
+      { x: 13.5, y: 4.5, hp: 75, speed: 1.5, damage: 12, sprite: "sprite_mutant_shield.png" },
+      { x: 7.5, y: 6.5, hp: 70, speed: 1.6, damage: 12, sprite: "sprite_mutant_sniper.png" },
+      { x: 4.5, y: 10.5, hp: 80, speed: 1.5, damage: 13, sprite: "sprite_mutant_mg.png" },
+      { x: 12.5, y: 10.5, hp: 75, speed: 1.6, damage: 12, sprite: "sprite_mutant_rifle.png" },
+      { x: 13.5, y: 13.5, hp: 95, speed: 1.6, damage: 16, sprite: "sprite_mutant_rpg.png" }
     ]
   },
   {
@@ -362,6 +547,7 @@ function loadEra(idx) {
   player.ammo = player.maxAmmo;
   player.reloading = false;
   player.attackAnim = 0;
+  wallDecals = [];
   enemies = era.enemies.map(e => ({
     ...e,
     maxHp: e.hp,
@@ -398,7 +584,7 @@ function triggerAttack() {
     player.ammo--;
     player.attackCooldown = 0.32;
     player.attackAnim = 1.0;
-    playSound(currentEraIdx === 2 ? 'laser' : 'pistol');
+    playSound(currentEraIdx === 3 ? 'laser' : 'pistol');
     fireHitscan(14.0, 40, 0.08);
     if (player.ammo === 0) {
       setTimeout(() => { if (gameState === 'playing') reloadPistol(); }, 250);
@@ -448,6 +634,51 @@ function fireHitscan(maxRange, damage, angleTolerance) {
       checkEraClear();
     }
     updateHUD();
+  } else if (player.weapon === 'pistol') {
+    spawnWallBulletHole();
+  }
+}
+
+function spawnWallBulletHole() {
+  const rayDirX = Math.cos(player.dir);
+  const rayDirY = Math.sin(player.dir);
+  let mapX = Math.floor(player.x);
+  let mapY = Math.floor(player.y);
+  const deltaDistX = Math.abs(1 / (rayDirX || 0.00001));
+  const deltaDistY = Math.abs(1 / (rayDirY || 0.00001));
+
+  let stepX, sideDistX, stepY, sideDistY;
+  if (rayDirX < 0) { stepX = -1; sideDistX = (player.x - mapX) * deltaDistX; }
+  else { stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaDistX; }
+  if (rayDirY < 0) { stepY = -1; sideDistY = (player.y - mapY) * deltaDistY; }
+  else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaDistY; }
+
+  let hit = 0;
+  let side = 0;
+  let steps = 0;
+  while (hit === 0 && steps < 40) {
+    steps++;
+    if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
+    else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
+    if (currentMap[mapY] && currentMap[mapY][mapX] > 0) {
+      hit = currentMap[mapY][mapX];
+    }
+  }
+
+  if (hit > 0) {
+    const perpWallDist = side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY);
+    let wallX = side === 0 ? player.y + perpWallDist * rayDirY : player.x + perpWallDist * rayDirX;
+    wallX -= Math.floor(wallX);
+
+    wallDecals.push({
+      mapX,
+      mapY,
+      side,
+      wallX,
+      offsetY: (Math.random() - 0.5) * 0.06,
+      spark: 0.25
+    });
+    if (wallDecals.length > 60) wallDecals.shift();
   }
 }
 
@@ -631,7 +862,8 @@ function render() {
   const numRays = W / 2;
   const stripWidth = W / numRays;
 
-  const mainWallImg = assets[era.wallTex];
+  const mainWallImg = era.wallTex === 'village_hut' ? VILLAGE_HUT_TEX : assets[era.wallTex];
+  const altWallImg = era.altWallTex === 'village_fence' ? VILLAGE_FENCE_TEX : mainWallImg;
   const bannerImg = assets['tex_banner.png'];
 
   for (let i = 0; i < numRays; i++) {
@@ -697,7 +929,7 @@ function render() {
     const lineHeight = Math.floor(H / (correctedDist || 0.01));
     const drawStart = Math.floor(-lineHeight / 2 + H / 2);
 
-    const texImg = hit === 3 ? bannerImg : mainWallImg;
+    const texImg = hit === 3 ? bannerImg : (hit === 2 && era.altWallTex ? altWallImg : mainWallImg);
     if (texImg && texImg.complete && texImg.naturalWidth > 0) {
       const texX = Math.floor(wallX * texImg.naturalWidth);
       ctx.drawImage(
@@ -715,6 +947,56 @@ function render() {
     const fog = Math.min(0.82, correctedDist / 16 + sideDark);
     ctx.fillStyle = `rgba(0, 0, 0, ${fog})`;
     ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
+  }
+
+  // Рендер слідів від куль на стінах
+  for (const decal of wallDecals) {
+    if (decal.spark > 0) decal.spark = Math.max(0, decal.spark - 0.016);
+    const wx = decal.side === 0
+      ? (decal.mapX + (player.x > decal.mapX ? 1 : 0))
+      : (decal.mapX + decal.wallX);
+    const wy = decal.side === 1
+      ? (decal.mapY + (player.y > decal.mapY ? 1 : 0))
+      : (decal.mapY + decal.wallX);
+
+    const dx = wx - player.x;
+    const dy = wy - player.y;
+    const dist = Math.hypot(dx, dy);
+    let angle = Math.atan2(dy, dx) - player.dir;
+    while (angle > Math.PI) angle -= 2 * Math.PI;
+    while (angle < -Math.PI) angle += 2 * Math.PI;
+
+    if (Math.abs(angle) < player.fov * 0.65) {
+      const perpDist = dist * Math.cos(angle);
+      if (perpDist > 0.2) {
+        const screenX = (0.5 + angle / player.fov) * W;
+        const stripIdx = Math.floor(screenX / stripWidth);
+        if (stripIdx >= 0 && stripIdx < numRays && perpDist <= zBuffer[stripIdx] + 0.15) {
+          const lineH = H / perpDist;
+          const holeY = H / 2 + lineH * decal.offsetY;
+          const radius = Math.max(2, Math.min(12, lineH * 0.022));
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(30, 27, 24, 0.55)';
+          ctx.beginPath();
+          ctx.arc(screenX, holeY, radius * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath();
+          ctx.arc(screenX, holeY, radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (decal.spark > 0) {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(screenX, holeY, radius * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
   }
 
   // Render Mutant Enemies (Sorted far to near)
@@ -791,20 +1073,20 @@ function renderFirstPersonWeapon(ctx, W, H, era) {
   ctx.save();
 
   if (player.weapon === 'pistol') {
-    const spriteImg = assets[era.pistolSprite];
-    const isHandSprite = era.pistolSprite === 'sprite_pistol_hand.png';
-    const size = isHandSprite ? 370 : 340;
-    const drawX = (isHandSprite ? W * 0.51 : W * 0.52) + bobX;
-    const drawY = (isHandSprite ? H - size + 34 : H - size + 24) + bobY - recoil * 34;
+    const isVyshyvanka = Boolean(era.useVyshyvankaHand);
+    const spriteImg = isVyshyvanka ? VYSHYVANKA_PISTOL_CANVAS : assets[era.pistolSprite];
+    const size = isVyshyvanka ? 380 : 340;
+    const drawX = (isVyshyvanka ? W * 0.50 : W * 0.52) + bobX;
+    const drawY = (isVyshyvanka ? H - size + 24 : H - size + 24) + bobY - recoil * 34;
 
-    if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
+    if (spriteImg && (spriteImg instanceof HTMLCanvasElement || (spriteImg.complete && spriteImg.naturalWidth > 0))) {
       ctx.drawImage(spriteImg, drawX, drawY, size, size);
     }
 
     if (recoil > 0.72) {
-      const flashX = isHandSprite ? drawX + size * 0.52 : drawX + size * 0.65;
-      const flashY = isHandSprite ? drawY + size * 0.12 : drawY + size * 0.14;
-      ctx.fillStyle = currentEraIdx === 2 ? '#38bdf8' : '#fbbf24';
+      const flashX = isVyshyvanka ? drawX + size * 0.67 : drawX + size * 0.65;
+      const flashY = isVyshyvanka ? drawY + size * 0.14 : drawY + size * 0.14;
+      ctx.fillStyle = currentEraIdx === 3 ? '#38bdf8' : '#fbbf24';
       ctx.beginPath();
       ctx.arc(flashX, flashY, 36, 0, Math.PI * 2);
       ctx.fill();
