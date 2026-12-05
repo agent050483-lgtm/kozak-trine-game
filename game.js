@@ -36,6 +36,13 @@ const SPRITE_FILES = [
   'sprite_enemy_past.png',
   'sprite_enemy_present.png',
   'sprite_enemy_future.png',
+  'sprite_enemy_putin.png',
+  'sprite_putin_run_0.png',
+  'sprite_putin_run_1.png',
+  'sprite_putin_run_2.png',
+  'sprite_putin_run_3.png',
+  'sprite_putin_run_4.png',
+  'sprite_putin_run_5.png',
   'sprite_pistol_past.png',
   'sprite_pistol_hand.png',
   'sprite_pistol_present.png',
@@ -393,7 +400,8 @@ const ERAS = [
       { x: 11.5, y: 7.5, hp: 75, speed: 1.8, damage: 15, sprite: "sprite_mutant_sniper.png" },
       { x: 3.5, y: 12.5, hp: 90, speed: 1.7, damage: 16, sprite: "sprite_mutant_rpg.png" },
       { x: 12.5, y: 11.5, hp: 100, speed: 1.6, damage: 14, sprite: "sprite_mutant_mg.png" },
-      { x: 13.5, y: 13.5, hp: 110, speed: 1.7, damage: 18, sprite: "sprite_mutant_rpg.png" }
+      { x: 9.5, y: 4.5, hp: 140, speed: 2.1, damage: 20, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 },
+      { x: 13.5, y: 13.5, hp: 160, speed: 2.0, damage: 22, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
     ]
   },
   {
@@ -801,6 +809,10 @@ function update(dt) {
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
     if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
+    if (enemy.animFrames && enemy.animFrames.length > 0) {
+      enemy.animTimer = (enemy.animTimer || 0) + dt * (enemy.animFps || 10);
+      enemy.animFrameIdx = Math.floor(enemy.animTimer) % enemy.animFrames.length;
+    }
 
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
@@ -1042,7 +1054,10 @@ function render() {
 
 function drawEnemySprite(ctx, cx, top, w, h, enemy) {
   ctx.save();
-  const spriteImg = assets[enemy.sprite] || assets['sprite_mutant_rifle.png'];
+  const frameName = (enemy.animFrames && enemy.animFrames.length > 0)
+    ? enemy.animFrames[(enemy.animFrameIdx || 0) % enemy.animFrames.length]
+    : enemy.sprite;
+  const spriteImg = assets[frameName] || assets[enemy.sprite] || assets['sprite_mutant_rifle.png'];
 
   if (spriteImg && spriteImg.complete && spriteImg.naturalWidth > 0) {
     if (enemy.hitFlash > 0) {
