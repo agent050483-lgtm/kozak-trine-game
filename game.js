@@ -263,8 +263,7 @@ function playSound(type) {
 }
 
 // 3 Eras of Ukraine Configuration with Mutant Soldiers
-const ERAS = [
-  {
+const ERAS = [{
     name: "I. МИНУЛЕ: ЗАПОРІЗЬКА СІЧ",
     subtitle: "Козак проти мутантів-окупантів на рубежах Січі",
     skyTop: "#1e3a5f",
@@ -307,7 +306,9 @@ const ERAS = [
       { x: 6.5, y: 6.5, hp: 65, speed: 1.6, damage: 12, sprite: "sprite_mutant_rifle.png" },
       { x: 12.5, y: 8.5, hp: 60, speed: 1.5, damage: 14, sprite: "sprite_mutant_sniper.png" },
       { x: 4.5, y: 11.5, hp: 75, speed: 1.4, damage: 12, sprite: "sprite_mutant_mg.png" },
-      { x: 13.5, y: 13.5, hp: 90, speed: 1.5, damage: 16, sprite: "sprite_mutant_rpg.png" }
+      { x: 13.5, y: 13.5, hp: 90, speed: 1.5, damage: 16, sprite: "sprite_mutant_rpg.png" },
+      { x: 7.5, y: 9.5, hp: 130, speed: 1.9, damage: 18, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 },
+      { x: 10.5, y: 10.5, hp: 140, speed: 2.0, damage: 20, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
     ]
   },
   {
@@ -354,7 +355,9 @@ const ERAS = [
       { x: 7.5, y: 6.5, hp: 70, speed: 1.6, damage: 12, sprite: "sprite_mutant_sniper.png" },
       { x: 4.5, y: 10.5, hp: 80, speed: 1.5, damage: 13, sprite: "sprite_mutant_mg.png" },
       { x: 12.5, y: 10.5, hp: 75, speed: 1.6, damage: 12, sprite: "sprite_mutant_rifle.png" },
-      { x: 13.5, y: 13.5, hp: 95, speed: 1.6, damage: 16, sprite: "sprite_mutant_rpg.png" }
+      { x: 13.5, y: 13.5, hp: 95, speed: 1.6, damage: 16, sprite: "sprite_mutant_rpg.png" },
+      { x: 9.5, y: 4.5, hp: 135, speed: 2.0, damage: 18, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 },
+      { x: 7.5, y: 10.5, hp: 145, speed: 2.0, damage: 20, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
     ]
   },
   {
@@ -448,7 +451,9 @@ const ERAS = [
       { x: 3.5, y: 13.0, hp: 110, speed: 1.9, damage: 18, sprite: "sprite_mutant_rpg.png" },
       { x: 12.5, y: 13.0, hp: 115, speed: 1.8, damage: 16, sprite: "sprite_mutant_shield.png" },
       { x: 8.0, y: 11.5, hp: 125, speed: 1.9, damage: 18, sprite: "sprite_mutant_mg.png" },
-      { x: 14.0, y: 14.0, hp: 150, speed: 2.0, damage: 22, sprite: "sprite_mutant_rpg.png" }
+      { x: 14.0, y: 14.0, hp: 150, speed: 2.0, damage: 22, sprite: "sprite_mutant_rpg.png" },
+      { x: 10.5, y: 4.5, hp: 160, speed: 2.2, damage: 22, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 },
+      { x: 7.5, y: 6.5, hp: 180, speed: 2.3, damage: 24, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
     ]
   }
 ];
