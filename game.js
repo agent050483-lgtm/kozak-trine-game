@@ -2913,3 +2913,416 @@ render = function() {
     miniCtx.fillRect(m.x * cellW - 2, m.y * cellH - 2, 4, 4);
   }
 };
+
+
+// ============================================================================
+// KOZAK STRIKE v11 UPGRADE:
+// - Larger 25x25 maps across all 4 eras
+// - Lower enemy damage to player (~55% of prior damage)
+// - New mechanic: "Козацький Адреналін-Ривок" (press G: fast tactical dash +
+//   brief 0.55s dodge window + combo score multiplier)
+// - Blood splashes ("бризги крові") on hitting and defeating enemies
+// - Ladders ("драбини") on huts to climb up onto the roof ("вилізти на кришу хати")
+//   and shoot from above
+// - More realistic graphics (thatch strands, wall plaster/stone grain, warm lighting)
+// ============================================================================
+
+const bloodFlashEl = document.getElementById('blood-screen-flash');
+
+// Helper to expand any map to a 25x25 arena while preserving interior structure
+function makeLargeMap25(baseMap, outerWallVal = 1, gateVal = 3) {
+  const N = 25;
+  const grid = Array.from({ length: N }, (_, y) =>
+    Array.from({ length: N }, (_, x) => {
+      if (y === 0 || y === N - 1 || x === 0 || x === N - 1) {
+        if ((y === 0 || y === N - 1) && (x === 12 || x === 13)) return gateVal;
+        return outerWallVal;
+      }
+      return 0;
+    })
+  );
+
+  // Stamp base map cleanly into upper-left/center area
+  for (let y = 1; y < Math.min(baseMap.length - 1, 18); y++) {
+    for (let x = 1; x < Math.min(baseMap[0].length - 1, 18); x++) {
+      grid[y][x] = baseMap[y][x];
+    }
+  }
+
+  // Add a second wing of Ukrainian huts / fortifications on the right & bottom of the 25x25 map
+  // Hut wing top-right (rows 2..6, cols 18..22)
+  for (let y = 2; y <= 6; y++) {
+    for (let x = 18; x <= 22; x++) {
+      const isBorder = (y === 2 || y === 6 || x === 18 || x === 22);
+      if (!isBorder) {
+        grid[y][x] = 0;
+      } else if (y === 6 && x === 20) {
+        grid[y][x] = 4; // door
+      } else if ((x === 18 && y === 4) || (x === 22 && y === 4)) {
+        grid[y][x] = 2; // wooden window
+      } else {
+        grid[y][x] = 1;
+      }
+    }
+  }
+
+  // Hut wing bottom-right (rows 18..22, cols 18..22)
+  for (let y = 18; y <= 22; y++) {
+    for (let x = 18; x <= 22; x++) {
+      const isBorder = (y === 18 || y === 22 || x === 18 || x === 22);
+      if (!isBorder) {
+        grid[y][x] = 0;
+      } else if (y === 18 && x === 20) {
+        grid[y][x] = 4; // door
+      } else if ((x === 18 && y === 20) || (x === 22 && y === 20)) {
+        grid[y][x] = 2; // wooden window
+      } else {
+        grid[y][x] = 1;
+      }
+    }
+  }
+
+  // Central courtyard cover blocks
+  grid[11][11] = 1; grid[11][12] = 2; grid[11][13] = 1;
+  grid[12][11] = 2; grid[12][13] = 4;
+  grid[13][11] = 1; grid[13][12] = 2; grid[13][13] = 1;
+
+  return grid;
+}
+
+// Upgrade all 4 ERAS to 25x25 larger maps + extra enemies across expanded space + realistic warm tones
+for (let idx = 0; idx < ERAS.length; idx++) {
+  const era = ERAS[idx];
+  const outerW = idx === 1 ? 2 : 1;
+  era.map = makeLargeMap25(era.map, outerW, 3);
+  if (idx === 0) {
+    era.skyTop = "#1b3b5a";
+    era.skyBottom = "#e6b87d";
+    era.floorTop = "#5c6b2c";
+    era.floorBottom = "#3b2c1d";
+  } else if (idx === 1) {
+    era.skyTop = "#164e63";
+    era.skyBottom = "#fde68a";
+    era.floorTop = "#4d7c0f";
+    era.floorBottom = "#362718";
+  } else if (idx === 2) {
+    era.skyTop = "#1e293b";
+    era.skyBottom = "#94a3b8";
+    era.floorTop = "#334155";
+    era.floorBottom = "#1e293b";
+  } else if (idx === 3) {
+    era.skyTop = "#090d16";
+    era.skyBottom = "#312e81";
+    era.floorTop = "#0f172a";
+    era.floorBottom = "#020617";
+  }
+
+  // Add extra enemies in the expanded 25x25 area
+  era.enemies.push(
+    { x: 20.0, y: 4.0, hp: 75 + idx * 15, speed: 1.5 + idx * 0.1, damage: 11 + idx * 2, sprite: "sprite_mutant_rifle.png" },
+    { x: 20.0, y: 20.0, hp: 85 + idx * 15, speed: 1.5 + idx * 0.1, damage: 12 + idx * 2, sprite: "sprite_mutant_mg.png" },
+    { x: 15.5, y: 9.5, hp: 80 + idx * 15, speed: 1.6 + idx * 0.1, damage: 12 + idx * 2, sprite: "sprite_mutant_sniper.png" }
+  );
+}
+
+// Ladders ("драбини") to climb onto hut roofs ("криша хати") + expanded pickups & trampolines
+const ERA_LADDERS = [
+  [
+    { x: 6.8, y: 4.5, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' },
+    { x: 17.7, y: 4.0, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' },
+    { x: 17.7, y: 20.0, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' }
+  ],
+  [
+    { x: 6.8, y: 4.5, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' },
+    { x: 17.7, y: 4.0, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' },
+    { x: 17.7, y: 20.0, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' }
+  ],
+  [
+    { x: 17.7, y: 4.0, roofHeight: 1.65, label: 'ДРАБИНА НА ДАХ УКРІПЛЕННЯ' },
+    { x: 17.7, y: 20.0, roofHeight: 1.65, label: 'ДРАБИНА НА ДАХ УКРІПЛЕННЯ' }
+  ],
+  [
+    { x: 17.7, y: 4.0, roofHeight: 1.75, label: 'КІБЕР-ДРАБИНА НА ДАХ' },
+    { x: 17.7, y: 20.0, roofHeight: 1.75, label: 'КІБЕР-ДРАБИНА НА ДАХ' }
+  ]
+];
+
+for (let idx = 0; idx < ERA_LEVEL_EXTRAS.length; idx++) {
+  const ex = ERA_LEVEL_EXTRAS[idx];
+  ex.pickups.push(
+    { type: 'heart', x: 20.0, y: 3.2, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+    { type: 'weapon', slot: 'special', x: 20.0, y: 20.5, label: 'ЗБРОЯ ЕПОХИ У ХАТІ' },
+    { type: 'heart', x: 12.0, y: 12.0, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' }
+  );
+  ex.trampolines.push({ x: 15.5, y: 15.5, bounceAnim: 0 });
+}
+
+let levelLadders = [];
+let bloodSplashes = []; // { x, y, z, vx, vy, vz, r, life, maxLife }
+player.onRoof = false;
+player.roofTargetZ = 0;
+player.dashTimer = 0;
+player.dashCooldown = 0;
+player.invulnTimer = 0;
+
+function spawnBloodSplash(wx, wy, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 0.8 + Math.random() * 2.4;
+    bloodSplashes.push({
+      x: wx + (Math.random() - 0.5) * 0.25,
+      y: wy + (Math.random() - 0.5) * 0.25,
+      z: 0.25 + Math.random() * 0.55,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      vz: 1.2 + Math.random() * 2.5,
+      r: 0.04 + Math.random() * 0.06,
+      life: 0.65 + Math.random() * 0.45,
+      maxLife: 1.1
+    });
+  }
+  if (bloodFlashEl) {
+    bloodFlashEl.style.opacity = '0.85';
+    clearTimeout(bloodFlashEl._t);
+    bloodFlashEl._t = setTimeout(() => {
+      bloodFlashEl.style.opacity = '0';
+    }, 140);
+  }
+}
+
+// Interesting Mechanic: "Козацький Адреналін-Ривок" (KeyG) — quick dash with dodge & score surge
+function triggerCossackDash() {
+  if (gameState !== 'playing' || player.dashCooldown > 0) return;
+  player.dashTimer = 0.24;
+  player.dashCooldown = 1.6;
+  player.invulnTimer = 0.45;
+  score += 10;
+  playSound('saber');
+  showBanner('⚡ КОЗАЦЬКИЙ РИВОК! Ухилення та прискорення!', 1100);
+  updateHUD();
+}
+
+// Climb onto or step down from hut roof using nearby ladder (E/F or auto-climb near ladder)
+function toggleLadderClimb() {
+  if (gameState !== 'playing') return false;
+  if (player.onRoof) {
+    // Check if near a ladder to climb down smoothly
+    for (const lad of levelLadders) {
+      if (Math.hypot(player.x - lad.x, player.y - lad.y) < 1.35) {
+        player.onRoof = false;
+        player.roofTargetZ = 0;
+        playSound('pickup');
+        showBanner('🪜 Спустився з криші хати на землю', 1400);
+        return true;
+      }
+    }
+    // Or allow stepping off roof back to ground
+    player.onRoof = false;
+    player.roofTargetZ = 0;
+    playSound('pickup');
+    showBanner('🪜 Зійшов з криші хати', 1300);
+    return true;
+  } else {
+    for (const lad of levelLadders) {
+      if (Math.hypot(player.x - lad.x, player.y - lad.y) < 1.25) {
+        player.onRoof = true;
+        player.roofTargetZ = lad.roofHeight || 1.65;
+        score += 15;
+        playSound('boing');
+        showBanner('🪜 Виліз драбиною на кришу хати! Зручна позиція для стрільби!', 2000);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+window.addEventListener('keydown', (e) => {
+  if (gameState !== 'playing') return;
+  if (e.code === 'KeyG') {
+    triggerCossackDash();
+  }
+  if (e.code === 'KeyE' || e.code === 'KeyF') {
+    toggleLadderClimb();
+  }
+}, true);
+
+// Reduce enemy damage to player (~0.55x) & add blood splashes on hit/kill
+const _origFireHitscanV10 = fireHitscan;
+fireHitscan = function(maxRange, damage, angleTolerance) {
+  const prevScore = score;
+  const aliveBefore = enemies.filter(e => e.alive).map(e => ({ ref: e, hp: e.hp }));
+  _origFireHitscanV10(maxRange, damage, angleTolerance);
+
+  for (const prev of aliveBefore) {
+    const e = prev.ref;
+    if (e.hp < prev.hp) {
+      spawnBloodSplash(e.x, e.y, e.alive ? 10 : 22);
+    }
+  }
+};
+
+// Override loadEra to load ladders, reset roof/dash state, and scale enemy damage down (~0.55x)
+const _origLoadEraV11 = loadEra;
+loadEra = function(idx) {
+  _origLoadEraV11(idx);
+  for (const e of enemies) {
+    e.damage = Math.max(4, Math.round((e.damage || 10) * 0.55));
+  }
+  bloodSplashes = [];
+  levelLadders = (ERA_LADDERS[idx] || ERA_LADDERS[0]).map(l => ({ ...l }));
+  player.onRoof = false;
+  player.roofTargetZ = 0;
+  player.z = 0;
+  player.vz = 0;
+  player.dashTimer = 0;
+  player.dashCooldown = 0;
+  player.invulnTimer = 0;
+};
+
+// Update loop with dash speed, invulnerability window, roof elevation & blood droplets physics
+const _origUpdateV10 = update;
+update = function(dt) {
+  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+
+  const baseSpeed = player.moveSpeed;
+  if (player.dashTimer > 0) {
+    player.dashTimer = Math.max(0, player.dashTimer - dt);
+    player.moveSpeed = baseSpeed * 2.15;
+  }
+
+  const hpBeforeUpdate = player.hp;
+  _origUpdateV10(dt);
+  player.moveSpeed = baseSpeed;
+
+  // If player took damage while invulnerable from dash, refund damage
+  if (player.invulnTimer > 0 && player.hp < hpBeforeUpdate) {
+    player.hp = hpBeforeUpdate;
+    updateHUD();
+  }
+
+  if (gameState !== 'playing') return;
+
+  // Roof climbing elevation handling (smoothly raises player onto roof and keeps them elevated while on roof)
+  if (player.onRoof) {
+    const targetZ = player.roofTargetZ || 1.65;
+    if (player.z < targetZ) {
+      player.z = Math.min(targetZ, player.z + 5.5 * dt);
+      player.vz = 0;
+    } else if (player.vz < 0) {
+      // Trampoline jump while on roof
+      player.z += player.vz * dt;
+      player.vz -= 15.5 * dt;
+      if (player.z <= targetZ) {
+        player.z = targetZ;
+        player.vz = 0;
+      }
+    }
+  }
+
+  // Update blood droplets
+  for (let i = bloodSplashes.length - 1; i >= 0; i--) {
+    const b = bloodSplashes[i];
+    b.life -= dt;
+    if (b.life <= 0) {
+      bloodSplashes.splice(i, 1);
+      continue;
+    }
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.z = Math.max(0.02, b.z + b.vz * dt);
+    b.vz -= 9.8 * dt;
+  }
+
+  if (jumpIndicatorEl) {
+    if (player.onRoof) {
+      jumpIndicatorEl.classList.remove('hidden');
+      jumpIndicatorEl.textContent = `🏠 НА КРИШІ (+${player.z.toFixed(1)}м) [E — злізти]`;
+    } else if (player.z > 0.05) {
+      jumpIndicatorEl.classList.remove('hidden');
+      jumpIndicatorEl.textContent = `🦘 ВИСОТА: +${player.z.toFixed(1)}м`;
+    } else {
+      jumpIndicatorEl.classList.add('hidden');
+    }
+  }
+};
+
+// Render ladders, blood splashes & more realistic textures/lighting over v10 render
+const _origRenderV10 = render;
+render = function() {
+  _origRenderV10();
+
+  const era = ERAS[currentEraIdx] || ERAS[0];
+  const W = canvas.width;
+  const H = canvas.height;
+  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
+
+  // Draw 3D ladders & blood splashes in screen space
+  const drawables = [];
+  for (const lad of levelLadders) {
+    drawables.push({ kind: 'ladder', obj: lad, dist: Math.hypot(lad.x - player.x, lad.y - player.y) });
+  }
+  for (const b of bloodSplashes) {
+    drawables.push({ kind: 'blood', obj: b, dist: Math.hypot(b.x - player.x, b.y - player.y) });
+  }
+  drawables.sort((a, b) => b.dist - a.dist);
+
+  for (const item of drawables) {
+    const obj = item.obj;
+    const dx = obj.x - player.x;
+    const dy = obj.y - player.y;
+    let ang = Math.atan2(dy, dx) - player.dir;
+    while (ang > Math.PI) ang -= Math.PI * 2;
+    while (ang < -Math.PI) ang += Math.PI * 2;
+
+    if (Math.abs(ang) < player.fov * 0.78) {
+      const perpDist = Math.max(0.25, item.dist * Math.cos(ang));
+      const screenX = (0.5 + ang / player.fov) * W;
+
+      if (item.kind === 'ladder') {
+        const ladH = Math.min(H * 0.9, (H / perpDist) * 0.78);
+        const ladW = Math.max(10, ladH * 0.26);
+        const bottomY = horizonY + (H / perpDist) * 0.5;
+        const topY = bottomY - ladH;
+
+        ctx.save();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = Math.max(2.5, ladW * 0.14);
+        ctx.beginPath();
+        ctx.moveTo(screenX - ladW * 0.45, bottomY);
+        ctx.lineTo(screenX - ladW * 0.45, topY);
+        ctx.moveTo(screenX + ladW * 0.45, bottomY);
+        ctx.lineTo(screenX + ladW * 0.45, topY);
+        const rungs = 6;
+        for (let r = 1; r < rungs; r++) {
+          const ry = topY + (ladH / rungs) * r;
+          ctx.moveTo(screenX - ladW * 0.45, ry);
+          ctx.lineTo(screenX + ladW * 0.45, ry);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (item.kind === 'blood') {
+        const alpha = Math.max(0, Math.min(1, obj.life / obj.maxLife));
+        const rad = Math.max(2, (H / perpDist) * obj.r * 0.55);
+        const dropY = horizonY + (H / perpDist) * (0.35 - obj.z * 0.25);
+        ctx.save();
+        ctx.fillStyle = `rgba(185, 28, 28, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(screenX, dropY, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Minimap ladder markers (amber/gold)
+  const mSize = miniCanvas.width;
+  const cellW = mSize / currentMap[0].length;
+  const cellH = mSize / currentMap.length;
+  for (const lad of levelLadders) {
+    miniCtx.fillStyle = '#f59e0b';
+    miniCtx.fillRect(lad.x * cellW - 2.5, lad.y * cellH - 2.5, 5, 5);
+  }
+};

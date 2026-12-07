@@ -716,3 +716,15 @@ h2 {
 .patriotic-cta:hover {
   box-shadow: 0 0 26px rgba(255, 215, 0, 0.75);
 }
+
+
+/* === v11 Visual & Combat Polish === */
+#blood-screen-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 42%, rgba(153, 27, 27, 0.42) 82%, rgba(92, 10, 10, 0.72) 100%);
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+  z-index: 12;
+}
