@@ -626,3 +626,93 @@ h2 {
     font-size: 11px;
   }
 }
+
+
+/* === v10 Patriotic Ukrainian Menu & UI === */
+.patriotic-overlay {
+  background:
+    radial-gradient(circle at 20% 15%, rgba(0, 87, 183, 0.42), transparent 48%),
+    radial-gradient(circle at 80% 85%, rgba(255, 215, 0, 0.25), transparent 50%),
+    rgba(6, 11, 22, 0.92);
+}
+
+.patriotic-panel {
+  position: relative;
+  overflow-x: hidden;
+  border: 2px solid #ffd700;
+  background: linear-gradient(165deg, #0b2545 0%, #102a43 48%, #091324 100%);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.92),
+    0 0 32px rgba(0, 87, 183, 0.55),
+    inset 0 0 24px rgba(255, 215, 0, 0.14);
+}
+
+.ua-flag-ribbon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  display: flex;
+}
+
+.ua-flag-ribbon .ua-blue {
+  flex: 1;
+  background: #0057b7;
+}
+
+.ua-flag-ribbon .ua-yellow {
+  flex: 1;
+  background: #ffd700;
+}
+
+.patriotic-kicker {
+  display: inline-block;
+  margin-top: 4px;
+  margin-bottom: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 215, 0, 0.65);
+  background: rgba(0, 87, 183, 0.45);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+}
+
+.patriotic-panel h1 {
+  background: linear-gradient(90deg, #60a5fa 0%, #fde047 52%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 87, 183, 0.55));
+}
+
+.patriotic-panel .era-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(96, 165, 250, 0.4);
+}
+
+.patriotic-panel .era-card.selected {
+  border-color: #ffd700;
+  background: linear-gradient(150deg, rgba(0, 87, 183, 0.68), rgba(202, 138, 4, 0.28));
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.45);
+}
+
+.patriotic-box {
+  border-left: 4px solid #ffd700;
+  border-right: 4px solid #0057b7;
+  background: rgba(7, 15, 30, 0.62);
+}
+
+.patriotic-cta {
+  background: linear-gradient(90deg, #0057b7 0%, #0284c7 50%, #b45309 100%);
+  border: 2px solid #ffd700;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 8px 24px rgba(0, 87, 183, 0.5);
+}
+
+.patriotic-cta:hover {
+  box-shadow: 0 0 26px rgba(255, 215, 0, 0.75);
+}

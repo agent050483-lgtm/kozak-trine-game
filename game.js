@@ -2395,3 +2395,521 @@ render = function() {
     miniCtx.fillRect(m.x * cellW - 2, m.y * cellH - 2, 4, 4);
   }
 };
+
+
+// ============================================================================
+// KOZAK STRIKE v10 UPGRADE:
+// - Era 0 ("I. МИНУЛЕ: ЗАПОРІЗЬКА СІЧ") redesigned as a grid of Ukrainian huts
+//   ("хати на квадраті") with straw roofs ("солом'яні стріхи"), wooden-framed
+//   windows ("дерев'яні рами вікнами") that you can see through, first shot
+//   shatters the glass ("перший постріл розбиває скло") and lets bullets pass
+//   through cleanly, and openable doors ("двері відкриваються — можна зайти в хату")
+//   leading inside huts where hearts (+50% HP) and weapons are placed!
+// - Patriotic Ukrainian menu & door interaction support (E/F/click/touch button).
+// ============================================================================
+
+// Legend for Era 0 hut-labyrinth map (21x21 grid with 4 distinct Ukrainian huts arranged in a square):
+// 0 = open ground / yard / inside hut floor
+// 1 = whitewashed hut wall with straw roof ("білена хата з солом'яною стріхою")
+// 2 = wooden-framed glass window ("вікно в дерев'яній рамі — видно крізь скло, 1-й постріл б'є скло")
+// 3 = Cossack gate / banner post ("січовий стовп / прапор")
+// 4 = closed hut door ("двері хати — відкриваються при підході / натисканні E або F")
+// 5 = opened hut door ("відчинені двері хати — можна зайти всередину")
+
+const ERA0_HUT_MAP = [
+  [1,1,1,1,1,1,1,1,1,1,3,1,1,1,1,1,1,1,1,1,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,1,1,2,1,1,0,0,0,0,0,0,0,1,1,2,1,1,0,1],
+  [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+  [1,0,2,0,0,0,4,0,0,0,0,0,0,0,4,0,0,0,2,0,1],
+  [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+  [1,0,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,1,2,1,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,2,0,2,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,1,4,1,0,0,0,0,0,0,0,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,0,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,0,1],
+  [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+  [1,0,4,0,0,0,2,0,0,0,0,0,0,0,2,0,0,0,4,0,1],
+  [1,0,1,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,1,0,1],
+  [1,0,1,1,2,1,1,0,0,0,0,0,0,0,1,1,2,1,1,0,1],
+  [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+  [1,1,1,1,1,1,1,1,1,3,1,3,1,1,1,1,1,1,1,1,1]
+];
+
+// Track shattered glass windows per level: key "x,y" => true
+let shatteredWindows = new Set();
+
+function isPassableTile(tileVal) {
+  return tileVal === 0 || tileVal === 5;
+}
+
+function isBlockingWallTile(tileVal) {
+  // Tile 2 (glass window) is see-through and does NOT block vision or bullets once glass is shattered;
+  // while glass is intact, bullets hit the glass first and shatter it!
+  return tileVal === 1 || tileVal === 3 || tileVal === 4;
+}
+
+// Upgrade Era 0 in ERAS
+if (ERAS && ERAS[0]) {
+  ERAS[0].name = "I. МИНУЛЕ: ХАТИ-ЛАБІРИНТ";
+  ERAS[0].subtitle = "Квартал українських хат зі стріхами, вікнами та дверима всередину";
+  ERAS[0].skyTop = "#0f4c81";
+  ERAS[0].skyBottom = "#93c5fd";
+  ERAS[0].floorTop = "#4d7c0f";
+  ERAS[0].floorBottom = "#2d4a11";
+  ERAS[0].wallTex = "village_hut";
+  ERAS[0].useVyshyvankaHand = true;
+  ERAS[0].map = ERA0_HUT_MAP.map(r => [...r]);
+  ERAS[0].playerStart = { x: 8.5, y: 2.5, dir: Math.PI * 0.5 };
+  ERAS[0].enemies = [
+    { x: 4.5, y: 3.5, hp: 60, speed: 1.4, damage: 10, sprite: "sprite_mutant_rifle.png" },
+    { x: 16.5, y: 3.5, hp: 70, speed: 1.4, damage: 12, sprite: "sprite_mutant_shield.png" },
+    { x: 8.5, y: 7.5, hp: 65, speed: 1.5, damage: 12, sprite: "sprite_mutant_rifle.png" },
+    { x: 12.5, y: 8.5, hp: 65, speed: 1.5, damage: 13, sprite: "sprite_mutant_sniper.png" },
+    { x: 4.5, y: 15.5, hp: 75, speed: 1.4, damage: 12, sprite: "sprite_mutant_mg.png" },
+    { x: 16.5, y: 15.5, hp: 90, speed: 1.5, damage: 15, sprite: "sprite_mutant_rpg.png" },
+    { x: 10.5, y: 10.5, hp: 130, speed: 1.8, damage: 18, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 },
+    { x: 10.5, y: 13.5, hp: 140, speed: 1.9, damage: 20, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
+  ];
+}
+
+// Place hearts (+50% HP) and weapons right inside the Ukrainian huts on Era 0 + trampolines in the courtyard
+if (ERA_LEVEL_EXTRAS && ERA_LEVEL_EXTRAS[0]) {
+  ERA_LEVEL_EXTRAS[0].trampolines = [
+    { x: 7.5, y: 4.5, bounceAnim: 0 },
+    { x: 13.5, y: 13.5, bounceAnim: 0 }
+  ];
+  ERA_LEVEL_EXTRAS[0].pickups = [
+    // Inside Top-Left Hut (x: 3..5, y: 3..5)
+    { type: 'heart', x: 3.5, y: 3.5, healPct: 0.5, label: '+50% ЖИТТЯ В ХАТІ (СЕРДЕЧКО)' },
+    { type: 'weapon', slot: 'special', x: 5.0, y: 4.5, label: 'ЗНАЙДЕНО В ХАТІ: ЗАПОРІЗЬКИЙ МУШКЕТ' },
+    // Inside Top-Right Hut (x: 15..17, y: 3..5)
+    { type: 'heart', x: 16.5, y: 3.5, healPct: 0.5, label: '+50% ЖИТТЯ В ХАТІ (СЕРДЕЧКО)' },
+    { type: 'weapon', slot: 'saber', x: 15.5, y: 4.5, label: 'ЗНАЙДЕНО В ХАТІ: БУЛАТНА ШАБЛЯ' },
+    // Inside Central Hut (x: 10, y: 9..11)
+    { type: 'heart', x: 10.5, y: 9.5, healPct: 0.5, label: '+50% ЖИТТЯ В ЦЕНТРАЛЬНІЙ ХАТІ' },
+    { type: 'weapon', slot: 'special', x: 10.5, y: 11.2, label: 'ЗНАЙДЕНО В ХАТІ: ЗАПОРІЗЬКИЙ МУШКЕТ' },
+    // Inside Bottom-Left & Bottom-Right Huts
+    { type: 'heart', x: 4.5, y: 15.5, healPct: 0.5, label: '+50% ЖИТТЯ В ХАТІ (СЕРДЕЧКО)' },
+    { type: 'weapon', slot: 'pistol', x: 16.5, y: 15.5, label: 'ЗНАЙДЕНО В ХАТІ: КРЕМІННИЙ ПІСТОЛЬ' },
+    { type: 'ammo', x: 8.5, y: 12.5, amount: 16, label: '+16 НАБОЇВ' }
+  ];
+}
+
+// Door interaction: open closed doors (tile 4 -> tile 5) when pressing E/F or touching/approaching
+function tryInteractDoor(autoOpenNear = false) {
+  if (gameState !== 'playing') return false;
+  const px = Math.floor(player.x);
+  const py = Math.floor(player.y);
+  let openedAny = false;
+
+  // Check tiles in a 1-cell radius and in front of player
+  const checkPoints = [
+    { gx: Math.floor(player.x + Math.cos(player.dir) * 1.1), gy: Math.floor(player.y + Math.sin(player.dir) * 1.1) }
+  ];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      checkPoints.push({ gx: px + dx, gy: py + dy });
+    }
+  }
+
+  for (const pt of checkPoints) {
+    if (currentMap[pt.gy] && currentMap[pt.gy][pt.gx] === 4) {
+      currentMap[pt.gy][pt.gx] = 5; // open door!
+      openedAny = true;
+      score += 20;
+      playSound('pickup');
+      showBanner('🚪 ДВЕРІ ХАТИ ВІДЧИНЕНО — ЗАХОДЬ ВСЕРЕДИНУ!', 1800);
+      updateHUD();
+      break;
+    }
+  }
+  return openedAny;
+}
+
+window.addEventListener('keydown', (e) => {
+  if (gameState !== 'playing') return;
+  if (e.code === 'KeyE' || e.code === 'KeyF') {
+    tryInteractDoor(false);
+  }
+});
+
+const btnDoorV10 = document.getElementById('btn-door');
+if (btnDoorV10) {
+  btnDoorV10.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    tryInteractDoor(false);
+  });
+}
+
+// First shot shatters glass in wooden-framed windows (tile 2), then subsequent shots pass right through!
+function shatterWindowAt(gx, gy) {
+  const key = `${gx},${gy}`;
+  if (!shatteredWindows.has(key)) {
+    shatteredWindows.add(key);
+    score += 15;
+    playSound('hit');
+    showBanner('🪟 СКЛО У ВІКНІ РОЗБИТО — КУЛЯ ПРОХОДИТЬ НАСКРІЗЬ!', 1500);
+    return true;
+  }
+  return false;
+}
+
+function traceBulletWithWindows(startX, startY, angle, maxRange) {
+  const dirX = Math.cos(angle);
+  const dirY = Math.sin(angle);
+  const stepSize = 0.08;
+  const maxSteps = Math.ceil(maxRange / stepSize);
+
+  for (let s = 1; s <= maxSteps; s++) {
+    const dist = s * stepSize;
+    const wx = startX + dirX * dist;
+    const wy = startY + dirY * dist;
+    const gx = Math.floor(wx);
+    const gy = Math.floor(wy);
+    const tile = currentMap[gy] ? currentMap[gy][gx] : 1;
+
+    if (tile === 2) {
+      const wKey = `${gx},${gy}`;
+      if (!shatteredWindows.has(wKey)) {
+        // First shot shatters the glass and stops this bullet
+        shatterWindowAt(gx, gy);
+        return { hitWall: true, dist, hitWindowGlass: true, gx, gy };
+      }
+      // Glass already shattered -> bullet passes straight through!
+      continue;
+    }
+
+    if (tile === 1 || tile === 3 || tile === 4) {
+      return { hitWall: true, dist, hitWindowGlass: false, gx, gy };
+    }
+  }
+  return { hitWall: false, dist: maxRange, hitWindowGlass: false };
+}
+
+// Update hasWallBetween so intact walls (1,3,4) block LOS, while windows (2) are see-through ("через вікна все видно")
+hasWallBetween = function(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist * 10);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const cx = Math.floor(x1 + (x2 - x1) * t);
+    const cy = Math.floor(y1 + (y2 - y1) * t);
+    const tile = currentMap[cy] ? currentMap[cy][cx] : 1;
+    if (tile === 1 || tile === 3 || tile === 4) return true;
+  }
+  return false;
+};
+
+// Update fireHitscan so first shot into an unshattered window shatters glass, and shots through open windows hit enemies cleanly
+const _origFireHitscanV9 = fireHitscan;
+fireHitscan = function(maxRange, damage, angleTolerance) {
+  const spec = getCurrentWeaponSpec();
+  if (spec.kind !== 'melee') {
+    const trace = traceBulletWithWindows(player.x, player.y, player.dir, maxRange);
+    if (trace.hitWindowGlass) {
+      updateHUD();
+      return;
+    }
+    const effectiveRange = trace.hitWall ? Math.min(maxRange, trace.dist) : maxRange;
+    let bestEnemy = null;
+    let bestDist = effectiveRange;
+
+    for (const enemy of enemies) {
+      if (!enemy.alive) continue;
+      const dx = enemy.x - player.x;
+      const dy = enemy.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > bestDist) continue;
+
+      let angleToEnemy = Math.atan2(dy, dx) - player.dir;
+      while (angleToEnemy > Math.PI) angleToEnemy -= 2 * Math.PI;
+      while (angleToEnemy < -Math.PI) angleToEnemy += 2 * Math.PI;
+
+      if (Math.abs(angleToEnemy) <= angleTolerance) {
+        if (!hasWallBetween(player.x, player.y, enemy.x, enemy.y)) {
+          bestDist = dist;
+          bestEnemy = enemy;
+        }
+      }
+    }
+
+    if (bestEnemy) {
+      bestEnemy.hp -= damage;
+      bestEnemy.hitFlash = 0.2;
+      playSound('hit');
+      showHitmarker();
+      score += 25;
+
+      if (bestEnemy.hp <= 0) {
+        bestEnemy.alive = false;
+        score += 100;
+        const markerKind = Math.random() < 0.5 ? 'grave' : 'poop';
+        deathMarkers.push({
+          x: bestEnemy.x,
+          y: bestEnemy.y,
+          kind: markerKind,
+          spawnTime: performance.now()
+        });
+        showBanner(
+          markerKind === 'grave'
+            ? '🪦 ВОРОГА ЗНЕШКОДЖЕНО — З’ЯВИЛАСЯ МОГИЛКА (+100)'
+            : '💩 ВОРОГА ЗНЕШКОДЖЕНО — З’ЯВИЛАСЯ КАКАШКА (+100)',
+          1500
+        );
+        checkEraClear();
+      }
+      updateHUD();
+    } else if (trace.hitWall) {
+      spawnWallBulletHole();
+    }
+    return;
+  }
+  _origFireHitscanV9(maxRange, damage, angleTolerance);
+};
+
+// Reset shattered windows when loading an era
+const _origLoadEraV10 = loadEra;
+loadEra = function(idx) {
+  shatteredWindows = new Set();
+  _origLoadEraV10(idx);
+};
+
+// Movement & door auto-open + collision with closed doors (4) and solid walls (1, 2, 3)
+const _origUpdateV9 = update;
+update = function(dt) {
+  _origUpdateV9(dt);
+  if (gameState !== 'playing') return;
+
+  // Auto-open hut door when walking right up to it so entering huts feels smooth and intuitive
+  const px = Math.floor(player.x);
+  const py = Math.floor(player.y);
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const gx = px + dx;
+      const gy = py + dy;
+      if (currentMap[gy] && currentMap[gy][gx] === 4) {
+        const dDoor = Math.hypot(player.x - (gx + 0.5), player.y - (gy + 0.5));
+        if (dDoor < 1.05) {
+          currentMap[gy][gx] = 5;
+          score += 20;
+          playSound('pickup');
+          showBanner('🚪 ДВЕРІ ХАТИ ВІДЧИНИЛИСЯ — ЗАХОДЬ ВСЕРЕДИНУ!', 1600);
+          updateHUD();
+        }
+      }
+    }
+  }
+};
+
+// Enhanced renderer for Era 0: Ukrainian hut walls with straw roof ("солом'яна стріха"),
+// openable doors (closed 4 & open 5), and wooden-framed windows (2) showing interior & enemies behind them!
+const _origRenderV9 = render;
+render = function() {
+  if (currentEraIdx !== 0) {
+    _origRenderV9();
+    return;
+  }
+
+  const era = ERAS[0];
+  const W = canvas.width;
+  const H = canvas.height;
+  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
+
+  // Sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, era.skyTop);
+  skyGrad.addColorStop(1, era.skyBottom);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, horizonY);
+
+  // Horizon sun glow
+  const glowGrad = ctx.createRadialGradient(W * 0.5, horizonY, 8, W * 0.5, horizonY, W * 0.45);
+  glowGrad.addColorStop(0, 'rgba(255, 224, 102, 0.28)');
+  glowGrad.addColorStop(1, 'rgba(255, 224, 102, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, Math.max(0, horizonY - 120), W, 120);
+
+  // Meadow / courtyard floor
+  const floorGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+  floorGrad.addColorStop(0, era.floorBottom);
+  floorGrad.addColorStop(1, era.floorTop);
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, horizonY, W, H - horizonY);
+
+  const zBuffer = new Array(W);
+  const numRays = W / 2;
+  const stripWidth = W / numRays;
+
+  for (let i = 0; i < numRays; i++) {
+    const rayAngle = (player.dir - player.fov / 2) + (i / numRays) * player.fov;
+    const rayDirX = Math.cos(rayAngle);
+    const rayDirY = Math.sin(rayAngle);
+
+    let mapX = Math.floor(player.x);
+    let mapY = Math.floor(player.y);
+
+    const deltaDistX = Math.abs(1 / (rayDirX || 0.00001));
+    const deltaDistY = Math.abs(1 / (rayDirY || 0.00001));
+
+    let stepX, sideDistX, stepY, sideDistY;
+    if (rayDirX < 0) { stepX = -1; sideDistX = (player.x - mapX) * deltaDistX; }
+    else { stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaDistX; }
+    if (rayDirY < 0) { stepY = -1; sideDistY = (player.y - mapY) * deltaDistY; }
+    else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaDistY; }
+
+    let hit = 0;
+    let side = 0;
+    let hitWindow = null;
+
+    while (hit === 0) {
+      if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
+      else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
+      const tile = currentMap[mapY] ? currentMap[mapY][mapX] : 1;
+      if (tile === 2 && !hitWindow) {
+        const wDist = (side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY)) * Math.cos(rayAngle - player.dir);
+        hitWindow = { mapX, mapY, side, dist: wDist };
+      }
+      if (tile === 1 || tile === 3 || tile === 4) {
+        hit = tile;
+      }
+    }
+
+    const perpWallDist = side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY);
+    const correctedDist = perpWallDist * Math.cos(rayAngle - player.dir);
+    zBuffer[i] = correctedDist;
+
+    const lineHeight = Math.floor(H / (correctedDist || 0.01));
+    const drawStart = Math.floor(-lineHeight / 2 + horizonY);
+
+    if (hit === 4) {
+      // Closed wooden hut door with brass handle
+      ctx.fillStyle = side === 1 ? '#5c2d0c' : '#7c3f12';
+      ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(i * stripWidth, drawStart + lineHeight * 0.48, stripWidth + 1, Math.max(2, lineHeight * 0.04));
+    } else if (hit === 3) {
+      // Blue-gold Cossack post
+      ctx.fillStyle = '#0057b7';
+      ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight * 0.55);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(i * stripWidth, drawStart + lineHeight * 0.55, stripWidth + 1, lineHeight * 0.45);
+    } else {
+      // Ukrainian hut wall: straw roof (top 26%), whitewashed clay wall (middle 58%), dark base (bottom 16%)
+      const roofH = lineHeight * 0.26;
+      const baseH = lineHeight * 0.16;
+      const wallH = lineHeight - roofH - baseH;
+
+      ctx.fillStyle = side === 1 ? '#a16207' : '#ca8a04';
+      ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, roofH);
+
+      ctx.fillStyle = side === 1 ? '#e2e8f0' : '#f8fafc';
+      ctx.fillRect(i * stripWidth, drawStart + roofH, stripWidth + 1, wallH);
+
+      ctx.fillStyle = side === 1 ? '#6b21a8' : '#7c2d12';
+      ctx.fillRect(i * stripWidth, drawStart + roofH + wallH, stripWidth + 1, baseH);
+    }
+
+    const fog = Math.min(0.75, correctedDist / 18 + (side === 1 ? 0.14 : 0));
+    ctx.fillStyle = `rgba(0, 0, 0, ${fog})`;
+    ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
+
+    // If ray passed through a wooden-framed window (tile 2), draw the wooden frame & intact glass overlay
+    if (hitWindow && hitWindow.dist > 0.2 && hitWindow.dist < correctedDist) {
+      const wLineH = Math.floor(H / (hitWindow.dist || 0.01));
+      const wTop = Math.floor(-wLineH / 2 + horizonY);
+      const winTop = wTop + wLineH * 0.28;
+      const winH = wLineH * 0.34;
+      const wKey = `${hitWindow.mapX},${hitWindow.mapY}`;
+      const isBroken = shatteredWindows.has(wKey);
+
+      // Wooden window frame top & bottom sills
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(i * stripWidth, winTop, stripWidth + 1, Math.max(2, winH * 0.12));
+      ctx.fillRect(i * stripWidth, winTop + winH * 0.88, stripWidth + 1, Math.max(2, winH * 0.14));
+
+      if (!isBroken) {
+        // Translucent glass tint so enemies & items inside/behind the hut are visible!
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+        ctx.fillRect(i * stripWidth, winTop + winH * 0.12, stripWidth + 1, winH * 0.76);
+      }
+    }
+  }
+
+  // World objects: trampolines, pickups (inside huts & yard), death markers (могилка / какашка), and enemies
+  const worldObjects = [];
+  for (const t of levelTrampolines) worldObjects.push({ kind: 'trampoline', obj: t, dist: Math.hypot(t.x - player.x, t.y - player.y) });
+  for (const p of levelPickups) if (!p.collected) worldObjects.push({ kind: 'pickup', obj: p, dist: Math.hypot(p.x - player.x, p.y - player.y) });
+  for (const m of deathMarkers) worldObjects.push({ kind: 'marker', obj: m, dist: Math.hypot(m.x - player.x, m.y - player.y) });
+  for (const e of enemies) if (e.alive) worldObjects.push({ kind: 'enemy', obj: e, dist: Math.hypot(e.x - player.x, e.y - player.y) });
+
+  worldObjects.sort((a, b) => b.dist - a.dist);
+
+  for (const item of worldObjects) {
+    const obj = item.obj;
+    const dx = obj.x - player.x;
+    const dy = obj.y - player.y;
+    let spriteAngle = Math.atan2(dy, dx) - player.dir;
+    while (spriteAngle > Math.PI) spriteAngle -= 2 * Math.PI;
+    while (spriteAngle < -Math.PI) spriteAngle += 2 * Math.PI;
+
+    if (Math.abs(spriteAngle) < player.fov * 0.78) {
+      const perpDist = item.dist * Math.cos(spriteAngle);
+      if (perpDist < 0.25) continue;
+      const screenX = (0.5 + spriteAngle / player.fov) * W;
+      const centerStrip = Math.floor(screenX / stripWidth);
+      if (centerStrip < 0 || centerStrip >= numRays || perpDist >= zBuffer[centerStrip]) continue;
+
+      if (item.kind === 'trampoline') {
+        const sz = Math.min(H * 0.75, (H / perpDist) * 0.58);
+        const floorY = horizonY + (H / perpDist) * 0.5;
+        drawTrampolineWorld(ctx, screenX, floorY, sz, obj.bounceAnim || 0);
+      } else if (item.kind === 'pickup') {
+        const bob = Math.sin(obj.bobPhase || 0) * (H / perpDist) * 0.04;
+        const sz = Math.min(H * 0.65, (H / perpDist) * 0.45);
+        const floorY = horizonY + (H / perpDist) * 0.46 + bob;
+        if (obj.type === 'heart') drawHeartPickup(ctx, screenX, floorY, sz);
+        else if (obj.type === 'weapon') drawWeaponPickup(ctx, screenX, floorY, sz * 1.15, obj.slot);
+        else drawAmmoPickup(ctx, screenX, floorY, sz);
+      } else if (item.kind === 'marker') {
+        const sz = Math.min(H * 0.75, (H / perpDist) * 0.52);
+        const floorY = horizonY + (H / perpDist) * 0.5;
+        drawDeathMarkerWorld(ctx, screenX, floorY, sz, obj.kind);
+      } else if (item.kind === 'enemy') {
+        const spriteH = Math.min(H * 1.25, (H / perpDist) * 0.92);
+        const spriteW = spriteH * 0.85;
+        const spriteTop = horizonY - spriteH / 2 + (H / perpDist) * 0.06;
+        drawEnemySprite(ctx, screenX, spriteTop, spriteW, spriteH, obj);
+      }
+    }
+  }
+
+  renderFirstPersonWeapon(ctx, W, H, era);
+
+  renderMinimap();
+  const size = miniCanvas.width;
+  const cellW = size / currentMap[0].length;
+  const cellH = size / currentMap.length;
+
+  for (const t of levelTrampolines) {
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.fillRect(t.x * cellW - 3, t.y * cellH - 3, 6, 6);
+  }
+  for (const p of levelPickups) {
+    if (p.collected) continue;
+    miniCtx.fillStyle = p.type === 'heart' ? '#ff4d6d' : '#ffd700';
+    miniCtx.beginPath();
+    miniCtx.arc(p.x * cellW, p.y * cellH, 2.5, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+  for (const m of deathMarkers) {
+    miniCtx.fillStyle = m.kind === 'grave' ? '#a8a29e' : '#b45309';
+    miniCtx.fillRect(m.x * cellW - 2, m.y * cellH - 2, 4, 4);
+  }
+};

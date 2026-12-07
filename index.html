@@ -85,6 +85,7 @@
           <div class="utility-row">
             <button id="btn-turn-left" class="touch-btn util-btn" type="button" aria-label="Поворот вліво">↺</button>
             <button id="btn-turn-right" class="touch-btn util-btn" type="button" aria-label="Поворот вправо">↻</button>
+            <button id="btn-door" class="touch-btn util-btn" type="button" aria-label="Двері хати">🚪</button>
             <button id="btn-reload" class="touch-btn util-btn" type="button" aria-label="Перезарядка">R</button>
             <button id="btn-swap" class="touch-btn util-btn" type="button" aria-label="Зміна зброї">Q</button>
           </div>
@@ -92,20 +93,24 @@
         </div>
       </div>
     </div>
-
     <!-- Main Menu -->
-    <div id="menu-screen" class="overlay">
-      <div class="panel">
+    <div id="menu-screen" class="overlay patriotic-overlay">
+      <div class="panel patriotic-panel">
+        <div class="ua-flag-ribbon" aria-hidden="true">
+          <span class="ua-blue"></span>
+          <span class="ua-yellow"></span>
+        </div>
         <div class="trident">🔱</div>
+        <div class="patriotic-kicker">СЛАВА УКРАЇНІ • ГЕРОЯМ СЛАВА</div>
         <h1>KOZAK STRIKE</h1>
-        <p class="subtitle">ТАКТИЧНИЙ ШУТЕР • ВИБІР ЕПОХИ ТА РІВНЯ</p>
+        <p class="subtitle">ВІЛЬНА ЗЕМЛЯ КРІЗЬ ЕПОХИ • ВИБІР ХАТ-ЛАБІРИНТІВ ТА РІВНІВ</p>
 
         <div class="level-selector">
           <span class="selector-label">ОБИРАЙ ЕПОХУ / РІВЕНЬ:</span>
           <div class="era-list" id="era-select-list">
             <button class="era-card selected" data-era="0" type="button">
-              <strong>I. МИНУЛЕ</strong>
-              Запорізька Січ
+              <strong>I. МИНУЛЕ: ХАТИ-ЛАБІРИНТ</strong>
+              Солом’яні стріхи, вікна зі склом та двері у хати
             </button>
             <button class="era-card" data-era="1" type="button">
               <strong>I-Б. КОЗАЦЬКЕ СЕЛО</strong>
@@ -122,15 +127,15 @@
           </div>
         </div>
 
-        <div class="controls-info">
-          <p><strong>ПК:</strong> WASD — Рух | Миша / ← → — Огляд (легке примагнічування до цілі) | ЛКМ / Пробіл — Постріл / Шабля | R — Перезарядка | 1/2/Q — Зброя | Батут підкидає вгору!</p>
-          <p><strong>Android:</strong> Круговий стік / кнопки руху зліва, поворот і <strong>ВОГОНЬ</strong> справа, перезарядка, зміна зброї та ⛶ на весь екран</p>
+        <div class="controls-info patriotic-box">
+          <p><strong>ПК:</strong> WASD — Рух | Миша / ← → — Огляд (примагнічування до цілі) | <strong>E / F</strong> — Відкрити двері хати | ЛКМ / Пробіл — Постріл / Шабля | R — Перезарядка | 1/2/3/Q — Зброя | Батут — Підліт вгору!</p>
+          <p><strong>Android:</strong> Круговий стік / кнопки руху зліва, <strong>ДВЕРІ</strong>, поворот і <strong>ВОГОНЬ</strong> справа, перезарядка, зміна зброї та ⛶ на весь екран</p>
         </div>
-        <button id="start-btn" class="btn-primary" type="button">У БІЙ ЗА ВОЛЮ!</button>
+        <button id="start-btn" class="btn-primary patriotic-cta" type="button">🔱 У БІЙ ЗА ВОЛЮ УКРАЇНИ!</button>
       </div>
     </div>
 
-    <!-- Transition / Victory / Game Over Screen -->
+<!-- Transition / Victory / Game Over Screen -->
     <div id="status-screen" class="overlay hidden">
       <div class="panel">
         <h2 id="status-title">ЕПОХУ ЗАЧИЩЕНО!</h2>
