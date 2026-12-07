@@ -3326,3 +3326,387 @@ render = function() {
     miniCtx.fillRect(lad.x * cellW - 2.5, lad.y * cellH - 2.5, 5, 5);
   }
 };
+
+
+// ============================================================================
+// KOZAK STRIKE v12 UPGRADE:
+// 1. Виправлено підбір сердечок (перевірка горизонтальної дистанції незалежно від висоти/стрибка + збільшений радіус 1.15 та синхронізація HUD)
+// 2. Рандомний спавн гравця на старті кожного рівня з кількох безпечних точок карти
+// 3. Елемент "Часіки" (пісочний/золотий годинник) — сповільнює ворогів і їхні постріли на 6 секунд, поки козак рухається у звичайному темпі
+// 4. Прив'язаний козак до стовпа — удар шаблею по стовпу руйнує стовп, звільняє козака-союзника, і він бігає по рівню та б'є/стріляє по ворогах за тебе
+// 5. Бочки з порохом на рівні — постріл у бочку підриває її та завдає потужного урону всім ворогам поруч
+// ============================================================================
+
+let slowMoTimer = 0;
+let levelClocks = [];        // { x, y, collected, bobPhase }
+let tiedCossacks = [];       // { x, y, freed, hp, attackCooldown, sprite }
+let powderBarrels = [];      // { x, y, hp, exploded, blastTimer }
+
+function pickRandomSpawnPoint(map) {
+  const candidates = [];
+  for (let y = 1; y < map.length - 1; y++) {
+    for (let x = 1; x < map[0].length - 1; x++) {
+      if (map[y][x] === 0) {
+        let freeNeighbors = 0;
+        if (map[y - 1][x] === 0 || map[y - 1][x] === 5) freeNeighbors++;
+        if (map[y + 1][x] === 0 || map[y + 1][x] === 5) freeNeighbors++;
+        if (map[y][x - 1] === 0 || map[y][x - 1] === 5) freeNeighbors++;
+        if (map[y][x + 1] === 0 || map[y][x + 1] === 5) freeNeighbors++;
+        if (freeNeighbors >= 3) {
+          candidates.push({ x: x + 0.5, y: y + 0.5 });
+        }
+      }
+    }
+  }
+  if (candidates.length === 0) return { x: 8.5, y: 2.5, dir: 0 };
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  return { x: chosen.x, y: chosen.y, dir: Math.random() * Math.PI * 2 };
+}
+
+const _origLoadEraV12 = loadEra;
+loadEra = function(idx) {
+  _origLoadEraV12(idx);
+
+  const spawn = pickRandomSpawnPoint(currentMap);
+  player.x = spawn.x;
+  player.y = spawn.y;
+  player.dir = spawn.dir;
+
+  slowMoTimer = 0;
+
+  levelClocks = [
+    { x: 9.5, y: 7.5, collected: false, bobPhase: 0.4 },
+    { x: 15.5, y: 12.5, collected: false, bobPhase: 1.7 },
+    { x: 7.5, y: 18.5, collected: false, bobPhase: 2.5 }
+  ].filter(c => currentMap[Math.floor(c.y)]?.[Math.floor(c.x)] === 0);
+
+  tiedCossacks = [
+    { x: 11.5, y: 7.5, freed: false, hp: 180, attackCooldown: 0, sprite: 'sprite_enemy_past.png' },
+    { x: 16.5, y: 16.5, freed: false, hp: 180, attackCooldown: 0, sprite: 'sprite_enemy_past.png' }
+  ].filter(c => currentMap[Math.floor(c.y)]?.[Math.floor(c.x)] === 0);
+
+  powderBarrels = [
+    { x: 8.5, y: 4.5, exploded: false, blastTimer: 0 },
+    { x: 14.5, y: 8.5, exploded: false, blastTimer: 0 },
+    { x: 10.5, y: 15.5, exploded: false, blastTimer: 0 },
+    { x: 18.5, y: 11.5, exploded: false, blastTimer: 0 },
+    { x: 6.5, y: 12.5, exploded: false, blastTimer: 0 }
+  ].filter(b => currentMap[Math.floor(b.y)]?.[Math.floor(b.x)] === 0);
+
+  showBanner('🎲 Випадкова точка висадки! Шукай ⏳ часіки, 🪵 полоненого козака та 🛢️ бочки з порохом!', 3000);
+};
+
+function detonateBarrel(barrel) {
+  if (barrel.exploded) return;
+  barrel.exploded = true;
+  barrel.blastTimer = 0.55;
+  playSound('shoot');
+  score += 75;
+
+  const blastRadius = 3.8;
+  let hitCount = 0;
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+    const d = Math.hypot(enemy.x - barrel.x, enemy.y - barrel.y);
+    if (d <= blastRadius) {
+      const dmg = Math.round(115 * (1 - d / (blastRadius + 0.8)));
+      enemy.hp -= Math.max(35, dmg);
+      enemy.hitFlash = 0.3;
+      spawnBloodSplash(enemy.x, enemy.y, 16);
+      hitCount++;
+      if (enemy.hp <= 0) {
+        enemy.alive = false;
+        score += 100;
+        deathMarkers.push({
+          x: enemy.x,
+          y: enemy.y,
+          kind: Math.random() < 0.5 ? 'grave' : 'poop',
+          spawnTime: performance.now()
+        });
+      }
+    }
+  }
+  showBanner(`💥 БУМ! Порохова бочка вибухнула! Уражено ворогів: ${hitCount}`, 2000);
+  checkEraClear();
+  updateHUD();
+}
+
+const _origFireHitscanV12 = fireHitscan;
+fireHitscan = function(maxRange, damage, angleTolerance) {
+  const spec = getCurrentWeaponSpec();
+
+  if (spec.kind === 'melee') {
+    for (const ally of tiedCossacks) {
+      if (ally.freed) continue;
+      const dx = ally.x - player.x;
+      const dy = ally.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 2.3) {
+        let ang = Math.atan2(dy, dx) - player.dir;
+        while (ang > Math.PI) ang -= Math.PI * 2;
+        while (ang < -Math.PI) ang += Math.PI * 2;
+        if (Math.abs(ang) <= 0.75) {
+          ally.freed = true;
+          score += 120;
+          playSound('pickup');
+          showBanner('⚔️ СТОВП ЗРУБАНО! Звільнений козак тепер б’ється на твоєму боці!', 2600);
+          updateHUD();
+          return;
+        }
+      }
+    }
+  }
+
+  let bestBarrel = null;
+  let bestBarrelDist = maxRange;
+  for (const barrel of powderBarrels) {
+    if (barrel.exploded) continue;
+    const dx = barrel.x - player.x;
+    const dy = barrel.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > bestBarrelDist) continue;
+    let ang = Math.atan2(dy, dx) - player.dir;
+    while (ang > Math.PI) ang -= Math.PI * 2;
+    while (ang < -Math.PI) ang += Math.PI * 2;
+    if (Math.abs(ang) <= Math.max(angleTolerance, 0.14) && !hasWallBetween(player.x, player.y, barrel.x, barrel.y)) {
+      bestBarrelDist = dist;
+      bestBarrel = barrel;
+    }
+  }
+
+  if (bestBarrel) {
+    detonateBarrel(bestBarrel);
+    return;
+  }
+
+  _origFireHitscanV12(maxRange, damage, angleTolerance);
+};
+
+const _origUpdateV12 = update;
+update = function(dt) {
+  const savedSpeeds = new Map();
+  if (slowMoTimer > 0) {
+    slowMoTimer = Math.max(0, slowMoTimer - dt);
+    for (const e of enemies) {
+      if (e.alive) {
+        savedSpeeds.set(e, e.speed);
+        e.speed = e.speed * 0.22;
+      }
+    }
+  }
+
+  _origUpdateV12(dt);
+
+  for (const [e, spd] of savedSpeeds.entries()) {
+    e.speed = spd;
+  }
+
+  if (gameState !== 'playing') return;
+
+  for (const p of levelPickups) {
+    if (p.collected || p.type !== 'heart') continue;
+    const dist2D = Math.hypot(player.x - p.x, player.y - p.y);
+    if (dist2D < 1.15) {
+      p.collected = true;
+      const healAmount = Math.max(35, Math.round(player.maxHp * (p.healPct || 0.5)));
+      if (player.hp < player.maxHp) {
+        player.hp = Math.min(player.maxHp, player.hp + healAmount);
+      } else {
+        player.maxHp += 25;
+        player.hp = player.maxHp;
+      }
+      score += 50;
+      playSound('heart');
+      updateHUD();
+      showBanner(`❤️ СЕРДЕЧКО ПІДІБРАНО! Здоров'я: ${Math.ceil(player.hp)} / ${player.maxHp}`, 2000);
+    }
+  }
+
+  for (const clk of levelClocks) {
+    if (clk.collected) continue;
+    clk.bobPhase += dt * 3.5;
+    if (Math.hypot(player.x - clk.x, player.y - clk.y) < 1.05) {
+      clk.collected = true;
+      slowMoTimer = 6.0;
+      score += 80;
+      playSound('pickup');
+      showBanner('⏳ ЧАСІКИ! Усі вороги сповільнені на 6 секунд — ти дієш на повній швидкості!', 2600);
+      updateHUD();
+    }
+  }
+
+  for (const b of powderBarrels) {
+    if (b.blastTimer > 0) b.blastTimer = Math.max(0, b.blastTimer - dt);
+  }
+
+  for (const ally of tiedCossacks) {
+    if (!ally.freed) continue;
+    if (ally.attackCooldown > 0) ally.attackCooldown = Math.max(0, ally.attackCooldown - dt);
+
+    let nearestEnemy = null;
+    let bestD = Infinity;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - ally.x, e.y - ally.y);
+      if (d < bestD) {
+        bestD = d;
+        nearestEnemy = e;
+      }
+    }
+
+    if (nearestEnemy) {
+      const dx = nearestEnemy.x - ally.x;
+      const dy = nearestEnemy.y - ally.y;
+      if (bestD > 1.2) {
+        const vx = (dx / bestD) * 2.6 * dt;
+        const vy = (dy / bestD) * 2.6 * dt;
+        const nx = ally.x + vx;
+        const ny = ally.y + vy;
+        const tX = currentMap[Math.floor(ally.y)]?.[Math.floor(nx)];
+        const tY = currentMap[Math.floor(ny)]?.[Math.floor(ally.x)];
+        if (tX === 0 || tX === 5) ally.x = nx;
+        if (tY === 0 || tY === 5) ally.y = ny;
+      }
+      if (bestD < 5.5 && ally.attackCooldown <= 0 && !hasWallBetween(ally.x, ally.y, nearestEnemy.x, nearestEnemy.y)) {
+        ally.attackCooldown = 0.85;
+        nearestEnemy.hp -= 28;
+        nearestEnemy.hitFlash = 0.2;
+        spawnBloodSplash(nearestEnemy.x, nearestEnemy.y, 8);
+        if (nearestEnemy.hp <= 0) {
+          nearestEnemy.alive = false;
+          score += 100;
+          deathMarkers.push({
+            x: nearestEnemy.x,
+            y: nearestEnemy.y,
+            kind: Math.random() < 0.5 ? 'grave' : 'poop',
+            spawnTime: performance.now()
+          });
+          checkEraClear();
+          updateHUD();
+        }
+      }
+    }
+  }
+};
+
+const _origRenderV12 = render;
+render = function() {
+  _origRenderV12();
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
+
+  if (slowMoTimer > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, W, H);
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(`⏳ УПОВІЛЬНЕННЯ ЧАСУ: ${slowMoTimer.toFixed(1)}с`, 18, 92);
+    ctx.restore();
+  }
+
+  const extras = [];
+  for (const c of levelClocks) if (!c.collected) extras.push({ kind: 'clock', obj: c, dist: Math.hypot(c.x - player.x, c.y - player.y) });
+  for (const a of tiedCossacks) extras.push({ kind: 'ally', obj: a, dist: Math.hypot(a.x - player.x, a.y - player.y) });
+  for (const b of powderBarrels) if (!b.exploded || b.blastTimer > 0) extras.push({ kind: 'barrel', obj: b, dist: Math.hypot(b.x - player.x, b.y - player.y) });
+  extras.sort((a, b) => b.dist - a.dist);
+
+  for (const item of extras) {
+    const obj = item.obj;
+    const dx = obj.x - player.x;
+    const dy = obj.y - player.y;
+    let ang = Math.atan2(dy, dx) - player.dir;
+    while (ang > Math.PI) ang -= Math.PI * 2;
+    while (ang < -Math.PI) ang += Math.PI * 2;
+    if (Math.abs(ang) >= player.fov * 0.78) continue;
+
+    const perpDist = Math.max(0.25, item.dist * Math.cos(ang));
+    const screenX = (0.5 + ang / player.fov) * W;
+
+    if (item.kind === 'clock') {
+      const bob = Math.sin(obj.bobPhase || 0) * (H / perpDist) * 0.04;
+      const r = Math.min(H * 0.24, (H / perpDist) * 0.22);
+      const cy = horizonY + (H / perpDist) * 0.32 + bob;
+      ctx.save();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(screenX, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = Math.max(2, r * 0.16);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(screenX, cy);
+      ctx.lineTo(screenX, cy - r * 0.6);
+      ctx.moveTo(screenX, cy);
+      ctx.lineTo(screenX + r * 0.48, cy);
+      ctx.stroke();
+      ctx.restore();
+    } else if (item.kind === 'barrel') {
+      const bh = Math.min(H * 0.55, (H / perpDist) * 0.44);
+      const bw = bh * 0.78;
+      const by = horizonY + (H / perpDist) * 0.5 - bh;
+      ctx.save();
+      if (obj.exploded) {
+        ctx.fillStyle = `rgba(249, 115, 22, ${(obj.blastTimer / 0.55).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(screenX, by + bh * 0.5, bh * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(screenX - bw / 2, by, bw, bh);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(screenX - bw / 2, by + bh * 0.22, bw, bh * 0.16);
+        ctx.fillRect(screenX - bw / 2, by + bh * 0.64, bw, bh * 0.16);
+      }
+      ctx.restore();
+    } else if (item.kind === 'ally') {
+      const sh = Math.min(H * 1.15, (H / perpDist) * 0.88);
+      const sw = sh * 0.78;
+      const topY = horizonY - sh / 2 + (H / perpDist) * 0.06;
+      const bottomY = horizonY + (H / perpDist) * 0.5;
+
+      if (!obj.freed) {
+        ctx.save();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(screenX - sw * 0.1, bottomY - sh * 1.08, sw * 0.2, sh * 1.08);
+        ctx.restore();
+      }
+
+      const img = assets[obj.sprite];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, screenX - sw / 2, topY, sw, sh);
+      }
+      ctx.save();
+      ctx.fillStyle = '#0057b7';
+      ctx.fillRect(screenX - 14, topY - 12, 28, 4);
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(screenX - 14, topY - 8, 28, 4);
+      ctx.restore();
+    }
+  }
+
+  const mSize = miniCanvas.width;
+  const cellW = mSize / currentMap[0].length;
+  const cellH = mSize / currentMap.length;
+  for (const c of levelClocks) {
+    if (c.collected) continue;
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.beginPath();
+    miniCtx.arc(c.x * cellW, c.y * cellH, 3, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+  for (const a of tiedCossacks) {
+    miniCtx.fillStyle = a.freed ? '#22c55e' : '#3b82f6';
+    miniCtx.fillRect(a.x * cellW - 2.5, a.y * cellH - 2.5, 5, 5);
+  }
+  for (const b of powderBarrels) {
+    if (b.exploded) continue;
+    miniCtx.fillStyle = '#ea580c';
+    miniCtx.fillRect(b.x * cellW - 2, b.y * cellH - 2, 4, 4);
+  }
+};
