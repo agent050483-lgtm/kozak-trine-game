@@ -549,3 +549,80 @@ h2 {
     font-size: 26px;
   }
 }
+
+/* v9 Visual Polish: Aim-assist lock feedback, Era/Pickup Banner & Trampoline Height Indicator */
+#crosshair.aim-locked .ch-line {
+  background: #ffd700;
+  box-shadow: 0 0 8px #ffd700, 0 0 2px #000;
+}
+
+#crosshair.aim-locked .ch-dot {
+  width: 5px;
+  height: 5px;
+  top: 9.5px;
+  left: 9.5px;
+  background: #ff3b3b;
+  box-shadow: 0 0 8px #ff3b3b;
+}
+
+.era-banner {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(10, 15, 28, 0.88);
+  border: 1.5px solid rgba(255, 215, 0, 0.75);
+  border-radius: 6px;
+  padding: 6px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #ffd700;
+  text-shadow: 0 1px 4px #000;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  z-index: 15;
+  white-space: nowrap;
+  transition: opacity 0.25s ease;
+}
+
+.jump-indicator {
+  position: absolute;
+  top: 202px;
+  right: 12px;
+  background: rgba(2, 132, 199, 0.85);
+  border: 1.5px solid #ffd700;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  z-index: 15;
+}
+
+.hud-box {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.86), rgba(9, 13, 22, 0.78));
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  border-left: 4px solid #ffd700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.panel {
+  background: linear-gradient(155deg, #131c31 0%, #0b132b 55%, #070b16 100%);
+  border: 2px solid #ffd700;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.9), 0 0 28px rgba(0, 87, 183, 0.35);
+}
+
+@media (max-width: 768px) {
+  .era-banner {
+    top: 108px;
+    font-size: 11px;
+    padding: 5px 11px;
+  }
+  .jump-indicator {
+    top: 164px;
+    right: 10px;
+    font-size: 11px;
+  }
+}

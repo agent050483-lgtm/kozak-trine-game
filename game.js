@@ -1451,3 +1451,947 @@ update = function(dt) {
   }
   _origUpdateV4(dt);
 };
+
+
+// ============================================================================
+// KOZAK STRIKE v9 UPGRADE:
+// 1. Target magnetism / soft aim-assist toward enemy center
+// 2. Era-specific weapons & pickups scattered across every level
+// 3. Health hearts (+50% max HP / +50 HP hearts) across every level
+// 4. Gravestone or poop ("могилка або какашка") spawned where an enemy dies
+// 5. Trampoline ("батут") launching player up for elevated aerial view & landing back
+// 6. Upgraded level & game graphics (sky horizon glow, floor grid/tiles, gravestones,
+//    poop sprites, glowing hearts, floating weapons, animated trampolines, aim lock indicator)
+// ============================================================================
+
+const crosshairEl = document.getElementById('crosshair');
+const eraBannerEl = document.getElementById('era-banner');
+const jumpIndicatorEl = document.getElementById('jump-indicator');
+
+let bannerTimeout = null;
+function showBanner(msg, durationMs = 2200) {
+  if (!eraBannerEl) return;
+  eraBannerEl.textContent = msg;
+  eraBannerEl.classList.remove('hidden');
+  clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => {
+    eraBannerEl.classList.add('hidden');
+  }, durationMs);
+}
+
+// Era-specific weapon arsenal (3 weapons per era: starter pistol, era heavy/special gun, era saber/blade)
+const ERA_WEAPON_SETS = [
+  {
+    // Era 0: Запорізька Січ
+    pistol: { name: "КРЕМІННИЙ ПІСТОЛЬ", ammo: 8, maxAmmo: 8, damage: 42, cooldown: 0.30, range: 14.5, reloadTime: 1.0, sound: 'pistol', kind: 'pistol' },
+    special: { name: "ЗАПОРІЗЬКИЙ МУШКЕТ", ammo: 6, maxAmmo: 6, damage: 78, cooldown: 0.52, range: 17.0, reloadTime: 1.35, sound: 'cannon', kind: 'gun' },
+    saber: { name: "БУЛАТНА ШАБЛЯ", ammo: Infinity, maxAmmo: Infinity, damage: 85, cooldown: 0.34, range: 2.6, reloadTime: 0, sound: 'saber', kind: 'melee' }
+  },
+  {
+    // Era 1: Козацьке українське село
+    pistol: { name: "КОЗАЦЬКИЙ САМОПАЛ", ammo: 8, maxAmmo: 8, damage: 45, cooldown: 0.29, range: 14.5, reloadTime: 1.0, sound: 'pistol', kind: 'pistol' },
+    special: { name: "СІЧОВИЙ КАРБІН", ammo: 10, maxAmmo: 10, damage: 64, cooldown: 0.36, range: 16.5, reloadTime: 1.2, sound: 'gun', kind: 'gun' },
+    saber: { name: "ШАБЛЯ-КРИЛАТКА", ammo: Infinity, maxAmmo: Infinity, damage: 90, cooldown: 0.33, range: 2.65, reloadTime: 0, sound: 'saber', kind: 'melee' }
+  },
+  {
+    // Era 2: Сьогодення: Фортеця
+    pistol: { name: "ТАКТИЧНИЙ ПІСТОЛЬ ФОРТ", ammo: 12, maxAmmo: 12, damage: 46, cooldown: 0.24, range: 15.5, reloadTime: 0.9, sound: 'pistol', kind: 'pistol' },
+    special: { name: "ШТУРМОВИЙ АВТОМАТ «МАЛЮК»", ammo: 24, maxAmmo: 24, damage: 52, cooldown: 0.17, range: 17.5, reloadTime: 1.25, sound: 'gun', kind: 'gun' },
+    saber: { name: "ТАКТИЧНА ШАБЛЯ-КЛИНОК", ammo: Infinity, maxAmmo: Infinity, damage: 95, cooldown: 0.32, range: 2.7, reloadTime: 0, sound: 'saber', kind: 'melee' }
+  },
+  {
+    // Era 3: Майбутнє: Кібер-Київ 2099
+    pistol: { name: "ПЛАЗМО-ПІСТОЛЬ «СІЧ-99»", ammo: 14, maxAmmo: 14, damage: 50, cooldown: 0.22, range: 16.5, reloadTime: 0.85, sound: 'laser', kind: 'pistol' },
+    special: { name: "КІБЕР-ГВИНТІВКА «ХОРТИЦЯ»", ammo: 20, maxAmmo: 20, damage: 72, cooldown: 0.20, range: 19.0, reloadTime: 1.1, sound: 'laser', kind: 'gun' },
+    saber: { name: "ЕНЕРГО-ШАБЛЯ «БЛИСКАВКА»", ammo: Infinity, maxAmmo: Infinity, damage: 105, cooldown: 0.28, range: 2.8, reloadTime: 0, sound: 'saber', kind: 'melee' }
+  }
+];
+
+// Pickups (hearts +50% HP, era weapons, ammo) & trampolines per era
+const ERA_LEVEL_EXTRAS = [
+  {
+    trampolines: [
+      { x: 4.5, y: 4.5, bounceAnim: 0 },
+      { x: 11.5, y: 12.5, bounceAnim: 0 }
+    ],
+    pickups: [
+      { type: 'heart', x: 3.5, y: 2.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'heart', x: 8.5, y: 13.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'weapon', slot: 'special', x: 6.5, y: 3.5, label: 'ЗБРОЯ ЕПОХИ: ЗАПОРІЗЬКИЙ МУШКЕТ' },
+      { type: 'weapon', slot: 'saber', x: 11.5, y: 6.5, label: 'ЗБРОЯ ЕПОХИ: БУЛАТНА ШАБЛЯ' },
+      { type: 'ammo', x: 9.5, y: 7.5, amount: 12, label: '+12 НАБОЇВ' }
+    ]
+  },
+  {
+    trampolines: [
+      { x: 5.0, y: 3.5, bounceAnim: 0 },
+      { x: 10.5, y: 11.5, bounceAnim: 0 }
+    ],
+    pickups: [
+      { type: 'heart', x: 4.0, y: 2.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'heart', x: 11.5, y: 14.0, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'weapon', slot: 'special', x: 7.5, y: 4.5, label: 'ЗБРОЯ ЕПОХИ: СІЧОВИЙ КАРБІН' },
+      { type: 'weapon', slot: 'pistol', x: 3.0, y: 8.5, label: 'ЗБРОЯ ЕПОХИ: КОЗАЦЬКИЙ САМОПАЛ' },
+      { type: 'ammo', x: 8.5, y: 8.5, amount: 14, label: '+14 НАБОЇВ' }
+    ]
+  },
+  {
+    trampolines: [
+      { x: 5.5, y: 2.5, bounceAnim: 0 },
+      { x: 10.5, y: 9.5, bounceAnim: 0 }
+    ],
+    pickups: [
+      { type: 'heart', x: 3.5, y: 3.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'heart', x: 8.5, y: 12.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'weapon', slot: 'special', x: 6.5, y: 5.5, label: 'ЗБРОЯ ЕПОХИ: АВТОМАТ «МАЛЮК»' },
+      { type: 'weapon', slot: 'pistol', x: 11.5, y: 4.5, label: 'ЗБРОЯ ЕПОХИ: ТАКТИЧНИЙ ПІСТОЛЬ ФОРТ' },
+      { type: 'ammo', x: 7.5, y: 10.5, amount: 24, label: '+24 НАБОЇВ' }
+    ]
+  },
+  {
+    trampolines: [
+      { x: 4.5, y: 4.5, bounceAnim: 0 },
+      { x: 11.5, y: 10.5, bounceAnim: 0 }
+    ],
+    pickups: [
+      { type: 'heart', x: 3.5, y: 2.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'heart', x: 9.5, y: 12.5, healPct: 0.5, label: '+50% ЖИТТЯ (СЕРДЕЧКО)' },
+      { type: 'weapon', slot: 'special', x: 6.5, y: 3.5, label: 'ЗБРОЯ ЕПОХИ: КІБЕР-ГВИНТІВКА «ХОРТИЦЯ»' },
+      { type: 'weapon', slot: 'pistol', x: 12.5, y: 5.5, label: 'ЗБРОЯ ЕПОХИ: ПЛАЗМО-ПІСТОЛЬ «СІЧ-99»' },
+      { type: 'ammo', x: 8.5, y: 9.5, amount: 28, label: '+28 НАБОЇВ' }
+    ]
+  }
+];
+
+let levelPickups = [];
+let levelTrampolines = [];
+let deathMarkers = []; // gravestones ("могилка") or poop ("какашка") on enemy death
+let unlockedWeapons = { pistol: true, special: false, saber: true };
+let activeWeaponSlot = 'pistol'; // 'pistol' | 'special' | 'saber'
+let weaponAmmoPool = { pistol: 8, special: 0, saber: Infinity };
+
+// Player vertical jump/trampoline state
+player.z = 0;
+player.vz = 0;
+player.trampolineCooldown = 0;
+player.maxHp = 100;
+player.hp = 100;
+
+// Extra sound effects for trampoline, heart pickup, weapon pickup, poop/grave
+const _origPlaySoundV9 = playSound;
+playSound = function(type) {
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    if (type === 'boing') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.24);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+      osc.start(now);
+      osc.stop(now + 0.26);
+      return;
+    }
+    if (type === 'heart') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(587.33, now + 0.09);
+      osc.frequency.setValueAtTime(783.99, now + 0.18);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.30);
+      osc.start(now);
+      osc.stop(now + 0.30);
+      return;
+    }
+    if (type === 'pickup') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.setValueAtTime(540, now + 0.08);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.20);
+      osc.start(now);
+      osc.stop(now + 0.20);
+      return;
+    }
+    if (type === 'gun' || type === 'cannon') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = type === 'cannon' ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(type === 'cannon' ? 190 : 340, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + (type === 'cannon' ? 0.24 : 0.14));
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + (type === 'cannon' ? 0.24 : 0.14));
+      osc.start(now);
+      osc.stop(now + (type === 'cannon' ? 0.24 : 0.14));
+      return;
+    }
+  } catch (_) {}
+  _origPlaySoundV9(type);
+};
+
+function getCurrentWeaponSpec() {
+  const set = ERA_WEAPON_SETS[currentEraIdx] || ERA_WEAPON_SETS[0];
+  if (activeWeaponSlot === 'saber') return set.saber;
+  if (activeWeaponSlot === 'special' && unlockedWeapons.special) return set.special;
+  return set.pistol;
+}
+
+// Override weapon switching to cycle/select across pistol, special (when picked up), and saber
+const _origSwitchWeaponV9 = switchWeapon;
+switchWeapon = function(w) {
+  if (w === 'saber') {
+    activeWeaponSlot = 'saber';
+    player.weapon = 'saber';
+  } else if (w === 'special') {
+    if (unlockedWeapons.special) {
+      activeWeaponSlot = 'special';
+      player.weapon = 'pistol';
+    }
+  } else if (w === 'pistol') {
+    activeWeaponSlot = 'pistol';
+    player.weapon = 'pistol';
+  }
+  player.reloading = false;
+  player.attackAnim = 0;
+  updateHUD();
+};
+
+window.addEventListener('keydown', (e) => {
+  if (gameState !== 'playing') return;
+  if (e.code === 'Digit3' && unlockedWeapons.special) {
+    switchWeapon('special');
+  } else if (e.code === 'KeyQ') {
+    if (activeWeaponSlot === 'pistol') {
+      switchWeapon(unlockedWeapons.special ? 'special' : 'saber');
+    } else if (activeWeaponSlot === 'special') {
+      switchWeapon('saber');
+    } else {
+      switchWeapon('pistol');
+    }
+  }
+}, true);
+
+const btnSwapV9 = document.getElementById('btn-swap');
+if (btnSwapV9) {
+  btnSwapV9.addEventListener('pointerdown', (e) => {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (gameState === 'playing') {
+      if (activeWeaponSlot === 'pistol') switchWeapon(unlockedWeapons.special ? 'special' : 'saber');
+      else if (activeWeaponSlot === 'special') switchWeapon('saber');
+      else switchWeapon('pistol');
+    }
+  }, true);
+}
+
+// Override reloadPistol to use active weapon's ammo & reloadTime
+reloadPistol = function() {
+  const spec = getCurrentWeaponSpec();
+  if (spec.kind === 'melee' || player.reloading) return;
+  const curAmmo = weaponAmmoPool[activeWeaponSlot] ?? 0;
+  if (curAmmo >= spec.maxAmmo) return;
+  player.reloading = true;
+  player.reloadTimer = spec.reloadTime || 1.0;
+  playSound('reload');
+  updateHUD();
+};
+
+// Target magnetism: gently pull player.dir toward enemy center when aiming near an enemy
+function findMagneticTarget(maxRange = 16.0, coneRad = 0.24) {
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.35 || dist > maxRange) continue;
+
+    let diff = Math.atan2(dy, dx) - player.dir;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+
+    if (Math.abs(diff) <= coneRad) {
+      if (!hasWallBetween(player.x, player.y, enemy.x, enemy.y)) {
+        // Prioritize angular alignment first, then proximity
+        const score = Math.abs(diff) * 2.4 + dist * 0.03;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { enemy, dist, diff };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function applyTargetMagnetism(dt, strength = 7.5, maxCone = 0.23) {
+  if (gameState !== 'playing') return null;
+  const target = findMagneticTarget(16.5, maxCone);
+  if (target) {
+    // Smoothly pull view direction toward exact center of the enemy
+    const pull = Math.min(1, dt * strength);
+    player.dir += target.diff * pull;
+    if (crosshairEl) crosshairEl.classList.add('aim-locked');
+    return target;
+  }
+  if (crosshairEl) crosshairEl.classList.remove('aim-locked');
+  return null;
+}
+
+// Override triggerAttack & fireHitscan with magnetism snap + era weapon specs + grave/poop on kill
+triggerAttack = function() {
+  if (player.attackCooldown > 0 || player.reloading) return;
+  const spec = getCurrentWeaponSpec();
+
+  // Snap slightly toward center of nearby enemy on shot for easy hitting
+  const aimSnap = findMagneticTarget(spec.range + 1.5, spec.kind === 'melee' ? 0.45 : 0.25);
+  if (aimSnap) {
+    player.dir += aimSnap.diff * 0.65;
+  }
+
+  if (spec.kind === 'melee') {
+    player.attackCooldown = spec.cooldown;
+    player.attackAnim = 1.0;
+    playSound('saber');
+    fireHitscan(spec.range, spec.damage, 0.42);
+  } else {
+    let curAmmo = weaponAmmoPool[activeWeaponSlot] ?? 0;
+    if (curAmmo <= 0) {
+      reloadPistol();
+      return;
+    }
+    curAmmo--;
+    weaponAmmoPool[activeWeaponSlot] = curAmmo;
+    player.ammo = curAmmo;
+    player.maxAmmo = spec.maxAmmo;
+    player.attackCooldown = spec.cooldown;
+    player.attackAnim = 1.0;
+    playSound(spec.sound || (currentEraIdx === 3 ? 'laser' : 'pistol'));
+    fireHitscan(spec.range, spec.damage, 0.16);
+    if (curAmmo === 0) {
+      setTimeout(() => { if (gameState === 'playing') reloadPistol(); }, 220);
+    }
+  }
+  updateHUD();
+};
+
+fireHitscan = function(maxRange, damage, angleTolerance) {
+  let bestEnemy = null;
+  let bestDist = maxRange;
+
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > bestDist) continue;
+
+    let angleToEnemy = Math.atan2(dy, dx) - player.dir;
+    while (angleToEnemy > Math.PI) angleToEnemy -= 2 * Math.PI;
+    while (angleToEnemy < -Math.PI) angleToEnemy += 2 * Math.PI;
+
+    if (Math.abs(angleToEnemy) <= angleTolerance) {
+      if (!hasWallBetween(player.x, player.y, enemy.x, enemy.y)) {
+        bestDist = dist;
+        bestEnemy = enemy;
+      }
+    }
+  }
+
+  if (bestEnemy) {
+    bestEnemy.hp -= damage;
+    bestEnemy.hitFlash = 0.2;
+    playSound('hit');
+    showHitmarker();
+    score += 25;
+
+    if (bestEnemy.hp <= 0) {
+      bestEnemy.alive = false;
+      score += 100;
+      const markerKind = Math.random() < 0.5 ? 'grave' : 'poop';
+      deathMarkers.push({
+        x: bestEnemy.x,
+        y: bestEnemy.y,
+        kind: markerKind,
+        spawnTime: performance.now()
+      });
+      showBanner(
+        markerKind === 'grave'
+          ? '🪦 ВОРОГА ЗНЕШКОДЖЕНО — З’ЯВИЛАСЯ МОГИЛКА (+100)'
+          : '💩 ВОРОГА ЗНЕШКОДЖЕНО — З’ЯВИЛАСЯ КАКАШКА (+100)',
+        1500
+      );
+      checkEraClear();
+    }
+    updateHUD();
+  } else if (getCurrentWeaponSpec().kind !== 'melee') {
+    spawnWallBulletHole();
+  }
+};
+
+// Override updateHUD to display active weapon slot & +50% HP bar scale accurately
+const _origUpdateHUDV9 = updateHUD;
+updateHUD = function() {
+  _origUpdateHUDV9();
+  const spec = getCurrentWeaponSpec();
+  const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+  hpBar.style.width = `${hpPct}%`;
+  hpText.textContent = `${Math.max(0, Math.ceil(player.hp))} / ${player.maxHp}`;
+
+  weaponNameEl.textContent = spec.name;
+  if (spec.kind === 'melee') {
+    ammoDisplayEl.textContent = "∞ БЛИЖНІЙ БІЙ";
+  } else {
+    const curA = weaponAmmoPool[activeWeaponSlot] ?? 0;
+    ammoDisplayEl.textContent = player.reloading ? "ПЕРЕЗАРЯДКА..." : `${curA} / ${spec.maxAmmo}`;
+  }
+};
+
+// Override loadEra to initialize hearts, era weapons, trampolines, and clear death markers
+const _origLoadEraV9 = loadEra;
+loadEra = function(idx) {
+  _origLoadEraV9(idx);
+  const set = ERA_WEAPON_SETS[idx] || ERA_WEAPON_SETS[0];
+  const extras = ERA_LEVEL_EXTRAS[idx] || ERA_LEVEL_EXTRAS[0];
+
+  player.maxHp = 100;
+  player.hp = 100;
+  player.z = 0;
+  player.vz = 0;
+  player.trampolineCooldown = 0;
+
+  activeWeaponSlot = 'pistol';
+  player.weapon = 'pistol';
+  unlockedWeapons = { pistol: true, special: false, saber: true };
+  weaponAmmoPool = {
+    pistol: set.pistol.maxAmmo,
+    special: set.special.maxAmmo,
+    saber: Infinity
+  };
+  player.ammo = set.pistol.maxAmmo;
+  player.maxAmmo = set.pistol.maxAmmo;
+
+  deathMarkers = [];
+  levelTrampolines = extras.trampolines.map(t => ({ ...t, bounceAnim: 0 }));
+  levelPickups = extras.pickups.map(p => ({ ...p, collected: false, bobPhase: Math.random() * Math.PI * 2 }));
+
+  if (jumpIndicatorEl) jumpIndicatorEl.classList.add('hidden');
+  showBanner(`${ERAS[idx].name} — Збирай сердечки (+50% HP), зброю та стрибай на батутах!`, 3200);
+  updateHUD();
+};
+
+// Trampoline & pickup physics + target magnetism inside update loop
+const _origUpdateV5 = update;
+update = function(dt) {
+  _origUpdateV5(dt);
+  if (gameState !== 'playing') return;
+
+  // Handle reload completion using active weapon slot
+  if (player.reloading && player.reloadTimer <= 0) {
+    const spec = getCurrentWeaponSpec();
+    weaponAmmoPool[activeWeaponSlot] = spec.maxAmmo;
+    player.ammo = spec.maxAmmo;
+    updateHUD();
+  }
+
+  // Soft target magnetism when aiming
+  applyTargetMagnetism(dt, 6.2, 0.22);
+
+  // Trampoline cooldown & vertical flight physics (up then back down to ground)
+  if (player.trampolineCooldown > 0) {
+    player.trampolineCooldown = Math.max(0, player.trampolineCooldown - dt);
+  }
+
+  for (const tramp of levelTrampolines) {
+    if (tramp.bounceAnim > 0) {
+      tramp.bounceAnim = Math.max(0, tramp.bounceAnim - dt * 3.0);
+    }
+    const dTramp = Math.hypot(player.x - tramp.x, player.y - tramp.y);
+    if (dTramp < 0.72 && player.z <= 0.05 && player.trampolineCooldown <= 0) {
+      player.vz = 7.4; // launch upward
+      player.z = Math.max(player.z, 0.08);
+      player.trampolineCooldown = 0.65;
+      tramp.bounceAnim = 1.0;
+      score += 15;
+      playSound('boing');
+      showBanner('🦘 БАТУТ! Підліт вгору — оглянь позиції ворогів!', 1600);
+      updateHUD();
+    }
+  }
+
+  if (player.z > 0 || player.vz !== 0) {
+    player.z += player.vz * dt;
+    player.vz -= 15.5 * dt; // gravity pulling back down
+    if (player.z <= 0) {
+      player.z = 0;
+      player.vz = 0;
+    }
+  }
+
+  if (jumpIndicatorEl) {
+    if (player.z > 0.05) {
+      jumpIndicatorEl.classList.remove('hidden');
+      jumpIndicatorEl.textContent = `🦘 ВИСОТА: +${player.z.toFixed(1)}м`;
+    } else {
+      jumpIndicatorEl.classList.add('hidden');
+    }
+  }
+
+  // Collect hearts (+50% max HP / +50 HP) & era weapons & ammo
+  for (const p of levelPickups) {
+    if (p.collected) continue;
+    p.bobPhase += dt * 3.5;
+    const dist = Math.hypot(player.x - p.x, player.y - p.y);
+    if (dist < 0.78) {
+      p.collected = true;
+      if (p.type === 'heart') {
+        const boost = Math.round(player.maxHp * (p.healPct || 0.5));
+        player.maxHp += boost;
+        player.hp = Math.min(player.maxHp, player.hp + boost);
+        score += 50;
+        playSound('heart');
+        showBanner(`❤️ +${boost} ЖИТТЯ (+50%)! Макс. HP тепер ${player.maxHp}`, 2200);
+      } else if (p.type === 'weapon') {
+        const set = ERA_WEAPON_SETS[currentEraIdx] || ERA_WEAPON_SETS[0];
+        if (p.slot === 'special') {
+          unlockedWeapons.special = true;
+          weaponAmmoPool.special = set.special.maxAmmo;
+          switchWeapon('special');
+        } else if (p.slot === 'pistol') {
+          weaponAmmoPool.pistol = set.pistol.maxAmmo;
+          switchWeapon('pistol');
+        } else if (p.slot === 'saber') {
+          switchWeapon('saber');
+        }
+        score += 75;
+        playSound('pickup');
+        showBanner(`⚔️ ${p.label}!`, 2200);
+      } else if (p.type === 'ammo') {
+        const set = ERA_WEAPON_SETS[currentEraIdx] || ERA_WEAPON_SETS[0];
+        weaponAmmoPool.pistol = Math.min(set.pistol.maxAmmo * 3, (weaponAmmoPool.pistol || 0) + (p.amount || 12));
+        if (unlockedWeapons.special) {
+          weaponAmmoPool.special = Math.min(set.special.maxAmmo * 2, (weaponAmmoPool.special || 0) + (p.amount || 12));
+        }
+        score += 30;
+        playSound('pickup');
+        showBanner(`🔫 ${p.label}!`, 1800);
+      }
+      updateHUD();
+    }
+  }
+};
+
+// Drawing helpers for hearts, era weapons, trampolines, gravestones ("могилка") & poop ("какашка")
+function drawHeartPickup(ctx, cx, bottomY, size) {
+  ctx.save();
+  const r = size * 0.28;
+  const topY = bottomY - size * 0.62;
+  // Soft golden-red aura
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+  ctx.beginPath();
+  ctx.arc(cx, topY + r * 0.5, size * 0.46, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = Math.max(1.5, size * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(cx, topY + r * 2.1);
+  ctx.bezierCurveTo(cx - r * 2.2, topY + r * 0.6, cx - r * 1.8, topY - r * 0.9, cx, topY + r * 0.25);
+  ctx.bezierCurveTo(cx + r * 1.8, topY - r * 0.9, cx + r * 2.2, topY + r * 0.6, cx, topY + r * 2.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Shine highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.beginPath();
+  ctx.arc(cx - r * 0.55, topY + r * 0.25, r * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWeaponPickup(ctx, cx, bottomY, size, slot) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+  ctx.beginPath();
+  ctx.arc(cx, bottomY - size * 0.35, size * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(cx, bottomY - size * 0.35);
+  ctx.rotate(-0.35);
+
+  if (slot === 'saber') {
+    // Curved Cossack saber blade + hilt
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = Math.max(2.5, size * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.32, size * 0.14);
+    ctx.quadraticCurveTo(0, -size * 0.05, size * 0.36, -size * 0.26);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = Math.max(2, size * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.24, size * 0.05);
+    ctx.lineTo(-size * 0.38, size * 0.24);
+    ctx.stroke();
+  } else {
+    // Gun / rifle barrel & stock
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-size * 0.34, -size * 0.04, size * 0.26, size * 0.12);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-size * 0.10, -size * 0.07, size * 0.46, size * 0.10);
+    ctx.fillStyle = '#ffd700';
+    ctx.fillRect(size * 0.18, -size * 0.08, size * 0.07, size * 0.12);
+  }
+  ctx.restore();
+}
+
+function drawAmmoPickup(ctx, cx, bottomY, size) {
+  ctx.save();
+  const w = size * 0.55;
+  const h = size * 0.36;
+  const y = bottomY - h - size * 0.12;
+  ctx.fillStyle = '#15803d';
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = Math.max(1.5, size * 0.035);
+  ctx.fillRect(cx - w / 2, y, w, h);
+  ctx.strokeRect(cx - w / 2, y, w, h);
+
+  ctx.fillStyle = '#facc15';
+  for (let i = -1; i <= 1; i++) {
+    ctx.fillRect(cx + i * (w * 0.22) - w * 0.05, y + h * 0.18, w * 0.10, h * 0.62);
+  }
+  ctx.restore();
+}
+
+function drawTrampolineWorld(ctx, cx, bottomY, size, bounceAnim) {
+  ctx.save();
+  const squash = Math.sin(bounceAnim * Math.PI) * 0.25;
+  const w = size * (0.85 + squash * 0.35);
+  const h = size * (0.28 - squash * 0.35);
+  const y = bottomY - h;
+
+  // Frame legs
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = Math.max(2, size * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.42, y + h * 0.4);
+  ctx.lineTo(cx - w * 0.46, bottomY);
+  ctx.moveTo(cx + w * 0.42, y + h * 0.4);
+  ctx.lineTo(cx + w * 0.46, bottomY);
+  ctx.stroke();
+
+  // Bouncy blue-gold mat
+  ctx.fillStyle = '#0284c7';
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = Math.max(2, size * 0.045);
+  ctx.beginPath();
+  ctx.ellipse(cx, y + h * 0.35, w * 0.48, h * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Upward chevron arrows on mat
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = Math.max(1.5, size * 0.035);
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.12, y + h * 0.45);
+  ctx.lineTo(cx, y + h * 0.15);
+  ctx.lineTo(cx + w * 0.12, y + h * 0.45);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDeathMarkerWorld(ctx, cx, bottomY, size, kind) {
+  ctx.save();
+  if (kind === 'grave') {
+    // Могилка: earthen mound + wooden/stone cross + RIP sign
+    const moundW = size * 0.72;
+    const moundH = size * 0.24;
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY - moundH * 0.3, moundW * 0.5, moundH * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const crossW = Math.max(4, size * 0.10);
+    const crossH = size * 0.56;
+    const crossTop = bottomY - moundH * 0.4 - crossH;
+    ctx.fillStyle = '#a8a29e';
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 1.5;
+    // Vertical beam
+    ctx.fillRect(cx - crossW / 2, crossTop, crossW, crossH);
+    ctx.strokeRect(cx - crossW / 2, crossTop, crossW, crossH);
+    // Horizontal beam
+    ctx.fillRect(cx - crossW * 1.5, crossTop + crossH * 0.24, crossW * 3, crossW);
+    ctx.strokeRect(cx - crossW * 1.5, crossTop + crossH * 0.24, crossW * 3, crossW);
+  } else {
+    // Какашка: classic coiled brown swirl with cute eyes
+    const baseW = size * 0.58;
+    const h = size * 0.44;
+    const layers = [
+      { yOff: -h * 0.18, rx: baseW * 0.48, ry: h * 0.22 },
+      { yOff: -h * 0.44, rx: baseW * 0.36, ry: h * 0.19 },
+      { yOff: -h * 0.68, rx: baseW * 0.22, ry: h * 0.16 }
+    ];
+    for (const l of layers) {
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = Math.max(1.5, size * 0.03);
+      ctx.beginPath();
+      ctx.ellipse(cx, bottomY + l.yOff, l.rx, l.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Eyes on middle tier
+    const eyeY = bottomY - h * 0.44;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(cx - baseW * 0.12, eyeY, Math.max(2, size * 0.055), 0, Math.PI * 2);
+    ctx.arc(cx + baseW * 0.12, eyeY, Math.max(2, size * 0.055), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(cx - baseW * 0.12, eyeY, Math.max(1, size * 0.025), 0, Math.PI * 2);
+    ctx.arc(cx + baseW * 0.12, eyeY, Math.max(1, size * 0.025), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Enhance rendering: elevation offset from trampoline jump (player.z), horizon glow, floor depth lines,
+// and rendering of trampolines, pickups, death markers (могилка / какашка), and enemies
+const _origRenderV5 = render;
+render = function() {
+  const era = ERAS[currentEraIdx];
+  const W = canvas.width;
+  const H = canvas.height;
+  // When jumping on a trampoline, horizon moves UP on screen so player looks down slightly over the arena
+  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
+
+  // Sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, era.skyTop);
+  skyGrad.addColorStop(1, era.skyBottom);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, horizonY);
+
+  // Subtle horizon sun/moon glow
+  const glowGrad = ctx.createRadialGradient(W * 0.5, horizonY, 8, W * 0.5, horizonY, W * 0.45);
+  glowGrad.addColorStop(0, 'rgba(255, 215, 0, 0.20)');
+  glowGrad.addColorStop(1, 'rgba(255, 215, 0, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, Math.max(0, horizonY - 120), W, 120);
+
+  // Floor gradient
+  const floorGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+  floorGrad.addColorStop(0, era.floorBottom);
+  floorGrad.addColorStop(1, era.floorTop);
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, horizonY, W, H - horizonY);
+
+  // Perspective floor scanlines for better depth readability
+  ctx.strokeStyle = 'rgba(255, 215, 0, 0.05)';
+  ctx.lineWidth = 1;
+  for (let row = 1; row <= 10; row++) {
+    const t = Math.pow(row / 10, 1.7);
+    const ly = horizonY + t * (H - horizonY);
+    ctx.beginPath();
+    ctx.moveTo(0, ly);
+    ctx.lineTo(W, ly);
+    ctx.stroke();
+  }
+
+  const zBuffer = new Array(W);
+  const numRays = W / 2;
+  const stripWidth = W / numRays;
+
+  const mainWallImg = era.wallTex === 'village_hut' ? VILLAGE_HUT_TEX : assets[era.wallTex];
+  const altWallImg = era.altWallTex === 'village_fence' ? VILLAGE_FENCE_TEX : mainWallImg;
+  const bannerImg = assets['tex_banner.png'];
+
+  for (let i = 0; i < numRays; i++) {
+    const rayAngle = (player.dir - player.fov / 2) + (i / numRays) * player.fov;
+    const rayDirX = Math.cos(rayAngle);
+    const rayDirY = Math.sin(rayAngle);
+
+    let mapX = Math.floor(player.x);
+    let mapY = Math.floor(player.y);
+
+    const deltaDistX = Math.abs(1 / (rayDirX || 0.00001));
+    const deltaDistY = Math.abs(1 / (rayDirY || 0.00001));
+
+    let stepX, sideDistX, stepY, sideDistY;
+    if (rayDirX < 0) { stepX = -1; sideDistX = (player.x - mapX) * deltaDistX; }
+    else { stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaDistX; }
+    if (rayDirY < 0) { stepY = -1; sideDistY = (player.y - mapY) * deltaDistY; }
+    else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaDistY; }
+
+    let hit = 0;
+    let side = 0;
+
+    while (hit === 0) {
+      if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
+      else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
+      if (currentMap[mapY] && currentMap[mapY][mapX] > 0) hit = currentMap[mapY][mapX];
+    }
+
+    const perpWallDist = side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY);
+    let wallX = side === 0 ? player.y + perpWallDist * rayDirY : player.x + perpWallDist * rayDirX;
+    wallX -= Math.floor(wallX);
+
+    const correctedDist = perpWallDist * Math.cos(rayAngle - player.dir);
+    zBuffer[i] = correctedDist;
+
+    const lineHeight = Math.floor(H / (correctedDist || 0.01));
+    const drawStart = Math.floor(-lineHeight / 2 + horizonY);
+
+    const texImg = hit === 3 ? bannerImg : (hit === 2 && era.altWallTex ? altWallImg : mainWallImg);
+    if (texImg && texImg.complete && texImg.naturalWidth > 0) {
+      const texX = Math.floor(wallX * texImg.naturalWidth);
+      ctx.drawImage(texImg, texX, 0, 1, texImg.naturalHeight, i * stripWidth, drawStart, stripWidth + 0.5, lineHeight);
+    } else {
+      const colors = era.wallColors[hit] || era.wallColors[1];
+      ctx.fillStyle = side === 1 ? colors[1] : colors[0];
+      ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
+    }
+
+    const sideDark = side === 1 ? 0.16 : 0;
+    const fog = Math.min(0.78, correctedDist / 17 + sideDark);
+    ctx.fillStyle = `rgba(0, 0, 0, ${fog})`;
+    ctx.fillRect(i * stripWidth, drawStart, stripWidth + 1, lineHeight);
+  }
+
+  // Wall bullet decals
+  for (const decal of wallDecals) {
+    if (decal.spark > 0) decal.spark = Math.max(0, decal.spark - 0.016);
+    const wx = decal.side === 0 ? (decal.mapX + (player.x > decal.mapX ? 1 : 0)) : (decal.mapX + decal.wallX);
+    const wy = decal.side === 1 ? (decal.mapY + (player.y > decal.mapY ? 1 : 0)) : (decal.mapY + decal.wallX);
+    const dx = wx - player.x;
+    const dy = wy - player.y;
+    const dist = Math.hypot(dx, dy);
+    let angle = Math.atan2(dy, dx) - player.dir;
+    while (angle > Math.PI) angle -= 2 * Math.PI;
+    while (angle < -Math.PI) angle += 2 * Math.PI;
+    if (Math.abs(angle) < player.fov * 0.65) {
+      const perpDist = dist * Math.cos(angle);
+      if (perpDist > 0.2) {
+        const screenX = (0.5 + angle / player.fov) * W;
+        const stripIdx = Math.floor(screenX / stripWidth);
+        if (stripIdx >= 0 && stripIdx < numRays && perpDist <= zBuffer[stripIdx] + 0.15) {
+          const lineH = H / perpDist;
+          const holeY = horizonY + lineH * decal.offsetY;
+          const radius = Math.max(2, Math.min(11, lineH * 0.02));
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath();
+          ctx.arc(screenX, holeY, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  // Collect world objects (trampolines, pickups, death markers, alive enemies) and sort far-to-near
+  const worldObjects = [];
+
+  for (const t of levelTrampolines) {
+    worldObjects.push({ kind: 'trampoline', obj: t, dist: Math.hypot(t.x - player.x, t.y - player.y) });
+  }
+  for (const p of levelPickups) {
+    if (!p.collected) {
+      worldObjects.push({ kind: 'pickup', obj: p, dist: Math.hypot(p.x - player.x, p.y - player.y) });
+    }
+  }
+  for (const m of deathMarkers) {
+    worldObjects.push({ kind: 'marker', obj: m, dist: Math.hypot(m.x - player.x, m.y - player.y) });
+  }
+  for (const e of enemies) {
+    if (e.alive) {
+      worldObjects.push({ kind: 'enemy', obj: e, dist: Math.hypot(e.x - player.x, e.y - player.y) });
+    }
+  }
+
+  worldObjects.sort((a, b) => b.dist - a.dist);
+
+  for (const item of worldObjects) {
+    const obj = item.obj;
+    const dx = obj.x - player.x;
+    const dy = obj.y - player.y;
+    let spriteAngle = Math.atan2(dy, dx) - player.dir;
+    while (spriteAngle > Math.PI) spriteAngle -= 2 * Math.PI;
+    while (spriteAngle < -Math.PI) spriteAngle += 2 * Math.PI;
+
+    if (Math.abs(spriteAngle) < player.fov * 0.78) {
+      const perpDist = item.dist * Math.cos(spriteAngle);
+      if (perpDist < 0.25) continue;
+      const screenX = (0.5 + spriteAngle / player.fov) * W;
+      const centerStrip = Math.floor(screenX / stripWidth);
+      if (centerStrip < 0 || centerStrip >= numRays || perpDist >= zBuffer[centerStrip]) continue;
+
+      if (item.kind === 'trampoline') {
+        const sz = Math.min(H * 0.75, (H / perpDist) * 0.58);
+        const floorY = horizonY + (H / perpDist) * 0.5;
+        drawTrampolineWorld(ctx, screenX, floorY, sz, obj.bounceAnim || 0);
+      } else if (item.kind === 'pickup') {
+        const bob = Math.sin(obj.bobPhase || 0) * (H / perpDist) * 0.04;
+        const sz = Math.min(H * 0.65, (H / perpDist) * 0.45);
+        const floorY = horizonY + (H / perpDist) * 0.46 + bob;
+        if (obj.type === 'heart') drawHeartPickup(ctx, screenX, floorY, sz);
+        else if (obj.type === 'weapon') drawWeaponPickup(ctx, screenX, floorY, sz * 1.15, obj.slot);
+        else drawAmmoPickup(ctx, screenX, floorY, sz);
+      } else if (item.kind === 'marker') {
+        const sz = Math.min(H * 0.75, (H / perpDist) * 0.52);
+        const floorY = horizonY + (H / perpDist) * 0.5;
+        drawDeathMarkerWorld(ctx, screenX, floorY, sz, obj.kind);
+      } else if (item.kind === 'enemy') {
+        const spriteH = Math.min(H * 1.25, (H / perpDist) * 0.92);
+        const spriteW = spriteH * 0.85;
+        const spriteTop = horizonY - spriteH / 2 + (H / perpDist) * 0.06;
+        drawEnemySprite(ctx, screenX, spriteTop, spriteW, spriteH, obj);
+      }
+    }
+  }
+
+  // First-person weapon
+  renderFirstPersonWeapon(ctx, W, H, era);
+
+  // Minimap with trampolines, hearts, weapons, and death markers
+  renderMinimap();
+  const size = miniCanvas.width;
+  const cellW = size / currentMap[0].length;
+  const cellH = size / currentMap.length;
+
+  for (const t of levelTrampolines) {
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.fillRect(t.x * cellW - 3, t.y * cellH - 3, 6, 6);
+  }
+  for (const p of levelPickups) {
+    if (p.collected) continue;
+    miniCtx.fillStyle = p.type === 'heart' ? '#ff4d6d' : '#ffd700';
+    miniCtx.beginPath();
+    miniCtx.arc(p.x * cellW, p.y * cellH, 2.5, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+  for (const m of deathMarkers) {
+    miniCtx.fillStyle = m.kind === 'grave' ? '#a8a29e' : '#b45309';
+    miniCtx.fillRect(m.x * cellW - 2, m.y * cellH - 2, 4, 4);
+  }
+};
