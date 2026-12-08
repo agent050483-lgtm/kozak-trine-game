@@ -409,7 +409,24 @@ const ALL_SPRITE_FILES = [
   'sprite_raider_gun_run_2.png',
   'sprite_raider_gun_run_3.png',
   'sprite_raider_gun_run_4.png',
-  'sprite_raider_gun_run_5.png'
+  'sprite_raider_gun_run_5.png',
+  'sprite_ally_tied.png',
+  'sprite_ally_walk_0.png',
+  'sprite_ally_walk_1.png',
+  'sprite_ally_walk_2.png',
+  'sprite_ally_walk_3.png',
+  'sprite_ally_walk_4.png',
+  'sprite_ally_walk_5.png',
+  'sprite_ally_attack_0.png',
+  'sprite_ally_attack_1.png',
+  'sprite_ally_attack_2.png',
+  'sprite_ally_attack_3.png',
+  'sprite_ally_attack_4.png',
+  'sprite_ally_attack_5.png',
+  'sprite_hut_style_0.png',
+  'sprite_hut_style_1.png',
+  'sprite_hut_style_2.png',
+  'sprite_hut_style_3.png'
 ];
 
 function getSpriteTex(filename) {
@@ -552,7 +569,48 @@ function spawnBulletDecal(hitPoint, faceNormal, hitObject) {
   }
 }
 
-function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true) {
+function makeFloralMuralTexture(hasBlueTrim = false) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 256);
+  // Green stem & leaves
+  g.strokeStyle = '#2f6f28';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(64, 240);
+  g.quadraticCurveTo(58, 130, 64, 28);
+  g.stroke();
+
+  const leafCoords = [[64, 200, -1], [64, 175, 1], [64, 140, -1], [64, 115, 1], [64, 80, -1], [64, 60, 1]];
+  g.fillStyle = '#3b8232';
+  for (const [lx, ly, dir] of leafCoords) {
+    g.beginPath();
+    g.ellipse(lx + dir * 18, ly, 16, 7, dir * 0.45, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  const flowerY = [42, 102, 168];
+  for (const fy of flowerY) {
+    for (let a = 0; a < 6; a++) {
+      const ang = (a / 6) * Math.PI * 2;
+      g.fillStyle = hasBlueTrim ? '#dc2626' : '#e11d48';
+      g.beginPath();
+      g.arc(64 + Math.cos(ang) * 12, fy + Math.sin(ang) * 12, 7.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#facc15';
+    g.beginPath();
+    g.arc(64, fy, 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+const texFloralRed = makeFloralMuralTexture(false);
+const texFloralBlue = makeFloralMuralTexture(true);
+
+function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, styleIdx = 0) {
   const hutGroup = new THREE.Group();
   const wallH = 3.1;
   const roofH = 2.15;
@@ -665,13 +723,124 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true) 
   hutGroup.add(chimney);
   registerSolidTarget(chimney);
 
+  const isBlueTrim = (styleIdx === 1 || styleIdx === 3);
+  const hasFloral = (styleIdx === 0 || styleIdx === 3);
+  const hasWattleYard = (styleIdx === 2 || styleIdx === 3);
+  const trimMat = isBlueTrim
+    ? new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.72 })
+    : frameMat;
+  const stoneFoundationMat = new THREE.MeshStandardMaterial({ color: 0x6b645c, roughness: 0.92 });
+
+  // Stone foundation plinth around the hut (as in all 4 reference huts)
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.34, d + 0.24), stoneFoundationMat);
+  plinth.position.set(cx, 0.17, cz);
+  plinth.receiveShadow = true;
+  hutGroup.add(plinth);
+  registerSolidTarget(plinth);
+
+  // Wooden porch canopy, posts & steps in front of the door
+  const porchZ = doorSide === 'front' ? (frontZ + 0.55) : (backZ - 0.55);
+  const porchStep1 = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.16, 0.85), stoneFoundationMat);
+  porchStep1.position.set(cx, 0.08, porchZ);
+  hutGroup.add(porchStep1);
+  const porchStep2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.16, 0.55), frameMat);
+  porchStep2.position.set(cx, 0.24, doorSide === 'front' ? (frontZ + 0.32) : (backZ - 0.32));
+  hutGroup.add(porchStep2);
+
+  for (const pxOff of [-0.72, 0.72]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.25, 0.14), frameMat);
+    post.position.set(cx + pxOff, 1.15, doorSide === 'front' ? (frontZ + 0.72) : (backZ - 0.72));
+    hutGroup.add(post);
+    registerSolidTarget(post);
+  }
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.05), roofMat);
+  porchRoof.position.set(cx, 2.32, doorSide === 'front' ? (frontZ + 0.48) : (backZ - 0.48));
+  porchRoof.rotation.x = doorSide === 'front' ? 0.22 : -0.22;
+  hutGroup.add(porchRoof);
+  registerSolidTarget(porchRoof);
+
+  // Wooden bench beside the porch
+  const frontBench = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 0.38), frameMat);
+  frontBench.position.set(cx + w * 0.28, 0.48, doorSide === 'front' ? (frontZ + 0.36) : (backZ - 0.36));
+  hutGroup.add(frontBench);
+  for (const blx of [-0.52, 0.52]) {
+    const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.46, 0.32), frameMat);
+    bLeg.position.set(cx + w * 0.28 + blx, 0.23, doorSide === 'front' ? (frontZ + 0.36) : (backZ - 0.36));
+    hutGroup.add(bLeg);
+  }
+
+  // Windows with shutters (wood or painted blue) on side and front walls
   for (const sideX of [-1, 1]) {
-    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 1.05), frameMat);
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 1.05), trimMat);
     winFrame.position.set(cx + sideX * (w / 2), 1.65, cz);
     hutGroup.add(winFrame);
     const winPane = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.78, 0.86), glassMat);
     winPane.position.set(cx + sideX * (w / 2), 1.65, cz);
     hutGroup.add(winPane);
+
+    for (const shZ of [-0.68, 0.68]) {
+      const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 0.32), trimMat);
+      shutter.position.set(cx + sideX * (w / 2 + 0.14), 1.65, cz + shZ);
+      hutGroup.add(shutter);
+    }
+  }
+
+  // Front/Back wall window next to door
+  const frontWinX = cx - w * 0.28;
+  const frontWinZ = doorSide === 'front' ? frontZ : backZ;
+  const fWinFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.92, 0.32), trimMat);
+  fWinFrame.position.set(frontWinX, 1.65, frontWinZ);
+  hutGroup.add(fWinFrame);
+  const fWinPane = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.76, 0.34), glassMat);
+  fWinPane.position.set(frontWinX, 1.65, frontWinZ);
+  hutGroup.add(fWinPane);
+  for (const shX of [-0.62, 0.62]) {
+    const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.92, 0.08), trimMat);
+    shutter.position.set(frontWinX + shX, 1.65, frontWinZ + (doorSide === 'front' ? 0.14 : -0.14));
+    hutGroup.add(shutter);
+  }
+
+  // Petrykivka floral wall ornaments for styles 0 & 3
+  if (hasFloral) {
+    const floralMat = new THREE.MeshBasicMaterial({
+      map: isBlueTrim ? texFloralBlue : texFloralRed,
+      transparent: true,
+      alphaTest: 0.2,
+      side: THREE.DoubleSide
+    });
+    const outOff = doorSide === 'front' ? (frontZ + 0.16) : (backZ - 0.16);
+    for (const fx of [cx - 1.05, cx + 1.05, cx + w * 0.42]) {
+      const mural = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.35), floralMat);
+      mural.position.set(fx, 1.55, outOff);
+      hutGroup.add(mural);
+    }
+    for (const sideX of [-1, 1]) {
+      for (const fz of [cz - 1.15, cz + 1.15]) {
+        const sMural = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.35), floralMat);
+        sMural.rotation.y = Math.PI / 2;
+        sMural.position.set(cx + sideX * (w / 2 + 0.16), 1.55, fz);
+        hutGroup.add(sMural);
+      }
+    }
+  }
+
+  // Wattle fence (тин) & stacked firewood for styles 2 & 3
+  if (hasWattleYard) {
+    const wattleMat = new THREE.MeshStandardMaterial({ color: 0x78552b, roughness: 0.92 });
+    const fz = doorSide === 'front' ? (frontZ + 1.15) : (backZ - 1.15);
+    for (let r = 0; r < 4; r++) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 0.07), wattleMat);
+      rail.position.set(cx - w * 0.28, 0.25 + r * 0.22, fz);
+      hutGroup.add(rail);
+    }
+    for (let p = 0; p < 5; p++) {
+      const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.05, 6), wattleMat);
+      stake.position.set(cx - w * 0.28 - 1.1 + p * 0.55, 0.52, fz);
+      hutGroup.add(stake);
+    }
+    const woodStack = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.65, 0.45), frameMat);
+    woodStack.position.set(cx + w * 0.36, 0.48, doorSide === 'front' ? (frontZ + 0.28) : (backZ - 0.28));
+    hutGroup.add(woodStack);
   }
 
   const pich = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.85, 1.35), wallMat);
@@ -1013,17 +1182,17 @@ function buildLevel3D(eraIdx) {
   );
 
   const hutLayouts = [
-    [-9.5, -12.5, 6.2, 5.0, 'front', true],
-    [10.0, -12.0, 6.4, 5.2, 'front', true],
-    [-11.0, 4.5, 6.0, 5.0, 'back', true],
-    [11.5, 5.0, 6.4, 5.2, 'back', true],
-    [-23.0, -18.0, 6.6, 5.4, 'front', true],
-    [23.0, -17.0, 6.6, 5.4, 'front', true],
-    [-22.0, 19.0, 6.4, 5.2, 'back', true],
-    [22.5, 19.5, 6.6, 5.4, 'back', true]
+    [-9.5, -12.5, 6.2, 5.0, 'front', true, 0],
+    [10.0, -12.0, 6.4, 5.2, 'front', true, 1],
+    [-11.0, 4.5, 6.0, 5.0, 'back', true, 2],
+    [11.5, 5.0, 6.4, 5.2, 'back', true, 3],
+    [-23.0, -18.0, 6.6, 5.4, 'front', true, 1],
+    [23.0, -17.0, 6.6, 5.4, 'front', true, 0],
+    [-22.0, 19.0, 6.4, 5.2, 'back', true, 3],
+    [22.5, 19.5, 6.6, 5.4, 'back', true, 2]
   ];
-  for (const [hx, hz, hw, hd, dSide, hasLad] of hutLayouts) {
-    createEnterableHut(hx, hz, hw, hd, dSide, hasLad);
+  for (const [hx, hz, hw, hd, dSide, hasLad, stIdx] of hutLayouts) {
+    createEnterableHut(hx, hz, hw, hd, dSide, hasLad, stIdx);
   }
 
   addUkrainianVillageDetails();
@@ -1158,6 +1327,24 @@ function buildLevel3D(eraIdx) {
     trampolines.push({ mesh: tMesh, x: tx, z: tz });
   }
 
+  const allyWalkTexs = [
+    getSpriteTex('sprite_ally_walk_0.png'),
+    getSpriteTex('sprite_ally_walk_1.png'),
+    getSpriteTex('sprite_ally_walk_2.png'),
+    getSpriteTex('sprite_ally_walk_3.png'),
+    getSpriteTex('sprite_ally_walk_4.png'),
+    getSpriteTex('sprite_ally_walk_5.png')
+  ];
+  const allyAttackTexs = [
+    getSpriteTex('sprite_ally_attack_0.png'),
+    getSpriteTex('sprite_ally_attack_1.png'),
+    getSpriteTex('sprite_ally_attack_2.png'),
+    getSpriteTex('sprite_ally_attack_3.png'),
+    getSpriteTex('sprite_ally_attack_4.png'),
+    getSpriteTex('sprite_ally_attack_5.png')
+  ];
+  const allyTiedTex = getSpriteTex('sprite_ally_tied.png');
+
   const allyCoords = [
     [3.5, -13.5], [-13.5, 14.0]
   ];
@@ -1165,22 +1352,36 @@ function buildLevel3D(eraIdx) {
     const grp = new THREE.Group();
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.3, 10), fenceMat);
     post.position.set(0, 1.15, -0.18);
-    grp.add(post); registerSolidTarget(post);
+    post.visible = false;
+    grp.add(post);
 
     const allyMat = new THREE.MeshBasicMaterial({
-      map: getSpriteTex('sprite_enemy_past.png'),
+      map: allyTiedTex,
       transparent: true,
       alphaTest: 0.25,
       side: THREE.DoubleSide
     });
-    const spMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.05), allyMat);
-    spMesh.position.set(0, 1.02, 0.05);
+    const spMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), allyMat);
+    spMesh.position.set(0, 1.16, 0.05);
     spMesh.frustumCulled = false;
     grp.add(spMesh);
 
     grp.position.set(ax, 0, az);
     worldGroup.add(grp);
-    tiedAllies.push({ group: grp, postMesh: post, spriteMesh: spMesh, x: ax, z: az, freed: false, cooldown: 0 });
+    tiedAllies.push({
+      group: grp,
+      postMesh: post,
+      spriteMesh: spMesh,
+      x: ax,
+      z: az,
+      freed: false,
+      cooldown: 0,
+      walkTexs: allyWalkTexs,
+      attackTexs: allyAttackTexs,
+      animTimer: 0,
+      attackAnimTimer: 0,
+      lastTex: allyTiedTex
+    });
   }
 
   const emberCount = 180;
@@ -1455,12 +1656,15 @@ function performAttack() {
 
     for (const ally of tiedAllies) {
       if (ally.freed) continue;
-      if (Math.hypot(ally.x - player.x, ally.z - player.z) <= 3.4) {
+      if (Math.hypot(ally.x - player.x, ally.z - player.z) <= 3.6) {
         ally.freed = true;
         ally.postMesh.visible = false;
+        ally.spriteMesh.material.map = ally.walkTexs[0];
+        ally.spriteMesh.material.needsUpdate = true;
+        ally.lastTex = ally.walkTexs[0];
         score += 120;
         playSfx('pickup');
-        showBanner('⚔️ СТОВП ЗРУБАНО! Козак-союзник тепер б’ється на твоєму боці!', 2500);
+        showBanner('⚔️ МОТУЗКИ РОЗРУБАНО! Звільнений козак іде в бій із шаблею!', 2600);
         updateHUD();
         return;
       }
@@ -1580,6 +1784,21 @@ function switchWeapon(w) {
 
 function interactWorld() {
   if (gameState !== 'playing') return;
+
+  for (const ally of tiedAllies) {
+    if (!ally.freed && Math.hypot(ally.x - player.x, ally.z - player.z) <= 3.0) {
+      ally.freed = true;
+      ally.postMesh.visible = false;
+      ally.spriteMesh.material.map = ally.walkTexs[0];
+      ally.spriteMesh.material.needsUpdate = true;
+      ally.lastTex = ally.walkTexs[0];
+      score += 120;
+      playSfx('pickup');
+      showBanner('⚔️ КОЗАКА ЗВІЛЬНЕНО! Побратим іде рубати ворогів!', 2600);
+      updateHUD();
+      return;
+    }
+  }
 
   for (const d of hutDoors) {
     if (Math.hypot(player.x - d.x, player.z - d.z) <= 2.55) {
@@ -2004,7 +2223,13 @@ function animate(now) {
     }
 
     let promptText = '';
-    for (const d of hutDoors) {
+    for (const ally of tiedAllies) {
+      if (!ally.freed && Math.hypot(player.x - ally.x, player.z - ally.z) <= 3.0) {
+        promptText = '[E] або [Шабля] Звільнити прив’язаного козака';
+        break;
+      }
+    }
+    if (!promptText) for (const d of hutDoors) {
       if (Math.hypot(player.x - d.x, player.z - d.z) <= 2.55) {
         promptText = d.open ? '[E] Зачинити двері хати' : '[E] Відчинити двері хати';
         break;
@@ -2158,6 +2383,7 @@ function animate(now) {
       ally.spriteMesh.lookAt(camera.position.x, ally.spriteMesh.position.y, camera.position.z);
       if (!ally.freed) continue;
       if (ally.cooldown > 0) ally.cooldown = Math.max(0, ally.cooldown - dt);
+      if (ally.attackAnimTimer > 0) ally.attackAnimTimer = Math.max(0, ally.attackAnimTimer - dt);
 
       let nearest = null, bestD = Infinity;
       for (const e of enemies) {
@@ -2165,17 +2391,24 @@ function animate(now) {
         const d = Math.hypot(e.x - ally.x, e.z - ally.z);
         if (d < bestD) { bestD = d; nearest = e; }
       }
+
+      let desiredTex = ally.walkTexs[0];
       if (nearest) {
-        if (bestD > 2.0) {
-          ally.x += ((nearest.x - ally.x) / bestD) * 4.2 * dt;
-          ally.z += ((nearest.z - ally.z) / bestD) * 4.2 * dt;
+        if (bestD > 2.2) {
+          ally.x += ((nearest.x - ally.x) / bestD) * 4.6 * dt;
+          ally.z += ((nearest.z - ally.z) / bestD) * 4.6 * dt;
           ally.group.position.set(ally.x, 0, ally.z);
+          ally.animTimer += dt * 10;
+          const wIdx = Math.floor(ally.animTimer) % ally.walkTexs.length;
+          desiredTex = ally.walkTexs[wIdx];
         }
-        if (bestD < 10 && ally.cooldown <= 0 && !isBlockedByWall(ally.x, ally.z, nearest.x, nearest.z)) {
-          ally.cooldown = 0.85;
-          nearest.hp -= 30;
-          nearest.hitFlash = 0.2;
-          spawnBloodSplash3D(nearest.x, 1.15, nearest.z, 22);
+        if (bestD <= 2.8 && ally.cooldown <= 0) {
+          ally.cooldown = 0.78;
+          ally.attackAnimTimer = 0.54;
+          nearest.hp -= 38;
+          nearest.hitFlash = 0.22;
+          playSfx('saber');
+          spawnBloodSplash3D(nearest.x, 1.15, nearest.z, 26);
           if (nearest.hp <= 0) {
             nearest.alive = false;
             nearest.mesh.visible = false;
@@ -2185,6 +2418,21 @@ function animate(now) {
             updateHUD();
           }
         }
+      }
+
+      if (ally.attackAnimTimer > 0) {
+        const progress = 1 - (ally.attackAnimTimer / 0.54);
+        const aIdx = Math.min(ally.attackTexs.length - 1, Math.floor(progress * ally.attackTexs.length));
+        desiredTex = ally.attackTexs[aIdx];
+        ally.spriteMesh.scale.set(1.18, 1.0, 1.0);
+      } else {
+        ally.spriteMesh.scale.set(1.0, 1.0, 1.0);
+      }
+
+      if (desiredTex !== ally.lastTex) {
+        ally.lastTex = desiredTex;
+        ally.spriteMesh.material.map = desiredTex;
+        ally.spriteMesh.material.needsUpdate = true;
       }
     }
 
