@@ -2735,8 +2735,8 @@ function animate(now) {
           const stepZ = (dz / bestD) * 4.8 * dt;
           const nextX = ally.x + stepX;
           const nextZ = ally.z + stepZ;
-          if (!checkCollision(nextX, ally.z, 0.38)) ally.x = nextX;
-          if (!checkCollision(ally.x, nextZ, 0.38)) ally.z = nextZ;
+          if (canStandAt(nextX, ally.z, 0)) ally.x = nextX;
+          if (canStandAt(ally.x, nextZ, 0)) ally.z = nextZ;
           ally.group.position.set(ally.x, 0, ally.z);
           ally.animTimer += dt * 11;
           const wIdx = Math.floor(ally.animTimer) % ally.walkTexs.length;
