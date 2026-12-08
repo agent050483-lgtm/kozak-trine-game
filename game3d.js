@@ -1,7 +1,5 @@
 // ============================================================================
-// KOZAK STRIKE 3D (Three.js Edition)
-// Справжнє 3D українське село в променях золотого заходу сонця (по референсу)
-// Збережено всі фірмові механіки та анімовані спрайти ворогів!
+// KOZAK STRIKE 3D v2 (Three.js Edition)
 // ============================================================================
 
 const canvas = document.getElementById('scene3d');
@@ -14,7 +12,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 190);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -22,13 +20,15 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// UI Elements
 const hud = document.getElementById('hud');
 const menuOverlay = document.getElementById('menu-overlay');
 const endOverlay = document.getElementById('end-overlay');
 const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
+const fullscreenBtn = document.getElementById('fullscreen-btn');
+const menuFullscreenBtn = document.getElementById('menu-fullscreen-btn');
 const eraNameEl = document.getElementById('era-name');
+const diffBadgeEl = document.getElementById('diff-badge');
 const enemiesLeftEl = document.getElementById('enemies-left');
 const scoreValEl = document.getElementById('score-val');
 const hpFillEl = document.getElementById('hp-fill');
@@ -39,29 +39,91 @@ const weaponTitleEl = document.getElementById('weapon-title');
 const ammoCurEl = document.getElementById('ammo-cur');
 const ammoMaxEl = document.getElementById('ammo-max');
 const hitmarkerEl = document.getElementById('hitmarker');
+const interactPromptEl = document.getElementById('interact-prompt');
 const bannerMsgEl = document.getElementById('banner-msg');
 const bloodFlashEl = document.getElementById('blood-flash');
 const damageFlashEl = document.getElementById('damage-flash');
 const miniCanvas = document.getElementById('minimap');
 const miniCtx = miniCanvas.getContext('2d');
 
-// === Procedural PBR-style Canvas Textures (Whitewash Plaster, Straw Thatch, Dirt Road, Wood) ===
+function toggleFullscreen() {
+  const wrapper = document.getElementById('game-wrapper');
+  if (!document.fullscreenElement) {
+    (wrapper.requestFullscreen || document.documentElement.requestFullscreen).call(wrapper).catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function updateFullscreenLabels() {
+  const isFs = !!document.fullscreenElement;
+  const txt = isFs ? '✕ ВИЙТИ З ПОВНОГО' : '⛶ НА ВЕСЬ ЕКРАН';
+  if (fullscreenBtn) fullscreenBtn.textContent = txt;
+  if (menuFullscreenBtn) menuFullscreenBtn.textContent = txt;
+}
+
+if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);
+if (menuFullscreenBtn) menuFullscreenBtn.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', updateFullscreenLabels);
+
+const DIFFICULTIES = {
+  slabak: {
+    id: 'slabak',
+    label: '🥬 СЛАБАК',
+    playerHp: 150,
+    maxAmmo: 14,
+    enemyHpMult: 0.7,
+    enemySpeedMult: 0.78,
+    enemyDmgMult: 0.55,
+    playerDmgMult: 1.35
+  },
+  voin: {
+    id: 'voin',
+    label: '⚔️ ВОЇН',
+    playerHp: 100,
+    maxAmmo: 10,
+    enemyHpMult: 1.0,
+    enemySpeedMult: 1.0,
+    enemyDmgMult: 1.0,
+    playerDmgMult: 1.0
+  },
+  kharakternyk: {
+    id: 'kharakternyk',
+    label: '🔱 ХАРАКТЕРНИК',
+    playerHp: 80,
+    maxAmmo: 8,
+    enemyHpMult: 1.4,
+    enemySpeedMult: 1.24,
+    enemyDmgMult: 1.45,
+    playerDmgMult: 0.85
+  }
+};
+
+let currentDiff = DIFFICULTIES.voin;
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const key = btn.getAttribute('data-diff');
+    if (DIFFICULTIES[key]) currentDiff = DIFFICULTIES[key];
+  });
+});
+
 function makePlasterTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#ece3d3';
+  g.fillStyle = '#ede4d4';
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 1400; i++) {
     const x = Math.random() * 256, y = Math.random() * 256;
     g.fillStyle = Math.random() > 0.5 ? 'rgba(180,155,120,0.14)' : 'rgba(255,250,240,0.18)';
     g.fillRect(x, y, 2 + Math.random() * 5, 2 + Math.random() * 5);
   }
-  // Exposed clay/brick patches like the reference image
   g.fillStyle = '#8b5a36';
-  g.beginPath(); g.ellipse(48, 190, 24, 16, 0.2, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(210, 145, 18, 28, -0.3, 0, Math.PI * 2); g.fill();
-  // Darkened mud base along bottom
+  g.beginPath(); g.ellipse(48, 190, 22, 15, 0.2, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(210, 145, 16, 24, -0.3, 0, Math.PI * 2); g.fill();
   const grad = g.createLinearGradient(0, 200, 0, 256);
   grad.addColorStop(0, 'rgba(72,48,28,0)');
   grad.addColorStop(1, 'rgba(62,40,22,0.55)');
@@ -79,8 +141,7 @@ function makeThatchTexture() {
   g.fillStyle = '#8c6932';
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 2400; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
+    const x = Math.random() * 256, y = Math.random() * 256;
     g.strokeStyle = Math.random() > 0.45 ? '#b68e46' : '#5e431c';
     g.lineWidth = 1.4;
     g.beginPath();
@@ -100,13 +161,12 @@ function makeGroundTexture() {
   const g = c.getContext('2d');
   g.fillStyle = '#6b4d2b';
   g.fillRect(0, 0, 512, 512);
-  // Subtle wheel ruts, stones, and dry straw bits (matching reference village road)
   for (let i = 0; i < 4000; i++) {
     const x = Math.random() * 512, y = Math.random() * 512;
     const r = Math.random();
     if (r < 0.45) g.fillStyle = 'rgba(84, 59, 32, 0.35)';
     else if (r < 0.85) g.fillStyle = 'rgba(130, 98, 56, 0.25)';
-    else g.fillStyle = 'rgba(196, 158, 78, 0.32)'; // scattered straw
+    else g.fillStyle = 'rgba(196, 158, 78, 0.32)';
     g.fillRect(x, y, 2 + Math.random() * 6, 1 + Math.random() * 3);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -131,12 +191,52 @@ function makeWoodTexture() {
   return tex;
 }
 
+function makeRushnykTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f8fafc';
+  g.fillRect(0, 0, 64, 128);
+  g.fillStyle = '#b91c1c';
+  for (let y = 8; y < 120; y += 16) {
+    g.fillRect(8, y, 48, 6);
+    g.fillStyle = '#18181b';
+    g.fillRect(14, y + 6, 36, 3);
+    g.fillStyle = '#b91c1c';
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+function makeBulletHoleTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const rad = g.createRadialGradient(32, 32, 2, 32, 32, 26);
+  rad.addColorStop(0, 'rgba(10, 8, 6, 0.96)');
+  rad.addColorStop(0.35, 'rgba(35, 25, 18, 0.82)');
+  rad.addColorStop(0.65, 'rgba(92, 64, 42, 0.38)');
+  rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = 'rgba(20, 14, 10, 0.7)';
+  g.lineWidth = 1.5;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.random() * 0.4;
+    g.beginPath();
+    g.moveTo(32 + Math.cos(a) * 6, 32 + Math.sin(a) * 6);
+    g.lineTo(32 + Math.cos(a) * (14 + Math.random() * 10), 32 + Math.sin(a) * (14 + Math.random() * 10));
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+
 const texPlaster = makePlasterTexture();
 const texThatch = makeThatchTexture();
 const texGround = makeGroundTexture();
 const texWood = makeWoodTexture();
+const texRushnyk = makeRushnykTexture();
+const texBulletHole = makeBulletHoleTexture();
 
-// === WebAudio Sound Effects ===
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playSfx(type) {
   try {
@@ -168,6 +268,13 @@ function playSfx(type) {
       gain.gain.setValueAtTime(0.24, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
       osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'door') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.22);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+      osc.start(now); osc.stop(now + 0.25);
     } else if (type === 'hit') {
       osc.type = 'square';
       osc.frequency.setValueAtTime(320, now);
@@ -194,14 +301,12 @@ function playSfx(type) {
   } catch (e) {}
 }
 
-// === Eras Configuration ===
 const ERAS = [
   {
     name: "I. ЗАПОРІЗЬКА СІЧ (1650)",
     skyColor: 0xd99b52,
     fogColor: 0xc98842,
     sunColor: 0xffd28a,
-    ambientColor: 0x6b4c30,
     pistolName: "КРЕМІННИЙ ПІСТОЛЬ",
     saberName: "КОЗАЦЬКА ШАБЛЯ"
   },
@@ -210,7 +315,6 @@ const ERAS = [
     skyColor: 0xc87d4b,
     fogColor: 0xb56d3e,
     sunColor: 0xffc478,
-    ambientColor: 0x5c422c,
     pistolName: "МАУЗЕР СІЧОВИКА",
     saberName: "ШАШКА УНР"
   },
@@ -219,17 +323,15 @@ const ERAS = [
     skyColor: 0x5a6b7c,
     fogColor: 0x475569,
     sunColor: 0xfde68a,
-    ambientColor: 0x334155,
     pistolName: "ФОРТ-21 ТАКТИЧНИЙ",
     saberName: "КЛИНОК ЗСУ"
   }
 ];
 
 let currentEraIdx = 0;
-let gameState = 'menu'; // 'menu' | 'playing' | 'victory' | 'gameover'
+let gameState = 'menu';
 let score = 0;
 
-// === Player State ===
 const player = {
   x: 0,
   y: 1.72,
@@ -237,11 +339,11 @@ const player = {
   vy: 0,
   yaw: 0,
   pitch: 0,
-  radius: 0.55,
-  speed: 7.2,
+  radius: 0.45,
+  speed: 7.4,
   hp: 100,
   maxHp: 100,
-  weapon: 'pistol', // 'pistol' | 'saber'
+  weapon: 'pistol',
   ammo: 10,
   maxAmmo: 10,
   reloading: false,
@@ -250,33 +352,33 @@ const player = {
   recoil: 0,
   bobPhase: 0,
   onRoof: false,
-  roofY: 3.55,
   dashTimer: 0,
   dashCooldown: 0,
   invulnTimer: 0
 };
 
-// === World Collections ===
 let worldGroup = new THREE.Group();
 scene.add(worldGroup);
 
-let colliders = [];     // { minX, maxX, minZ, maxZ, height, isHutRoof }
-let huts = [];          // { cx, cz, w, d, wallH, roofH, ladderPos }
-let enemies = [];       // { mesh, x, z, hp, maxHp, speed, damage, attackTimer, stunTimer, hitFlash, animFrames, animTimer }
-let pickups = [];       // { mesh, type, x, z, collected, phase }
-let barrels = [];       // { mesh, x, z, exploded, blastMesh, blastTimer }
-let trampolines = [];   // { mesh, x, z, anim }
-let tiedAllies = [];    // { group, postMesh, spriteMesh, x, z, freed, cooldown }
-let bloodParticles = []; // { mesh, vx, vy, vz, life }
-let smokeParticles = []; // { mesh, vx, vy, vz, life }
-let deathMarkers = [];   // { group, eyeLeft, eyeRight, phase, isPoop }
+let colliders = [];
+let solidRayMeshes = [];
+let bulletDecals = [];
+let hutDoors = [];
+let huts = [];
+let enemies = [];
+let pickups = [];
+let barrels = [];
+let trampolines = [];
+let tiedAllies = [];
+let bloodParticles = [];
+let smokeParticles = [];
+let deathMarkers = [];
 let emberPoints = null;
+let windmillBlades = null;
 
 let slowMoTimer = 0;
 let warCryCooldown = 0;
-let warCryRing = null;
 
-// === Texture Loader Cache ===
 const texLoader = new THREE.TextureLoader();
 const loadedTextures = {};
 function getSpriteTex(filename) {
@@ -288,12 +390,10 @@ function getSpriteTex(filename) {
   return loadedTextures[filename];
 }
 
-// === Build 3D First-Person Flintlock Pistol & Cossack Saber Viewmodel ===
 const viewmodelGroup = new THREE.Group();
 camera.add(viewmodelGroup);
 scene.add(camera);
 
-// Ornate wooden & brass flintlock pistol (inspired by the reference image!)
 const pistolGroup = new THREE.Group();
 const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3317, roughness: 0.55, metalness: 0.1 });
 const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.85 });
@@ -302,13 +402,11 @@ const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0
 const redTrimMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.65 });
 
-// Pistol barrel
 const barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.44, 12), steelMat);
 barrelMesh.rotation.x = Math.PI / 2;
 barrelMesh.position.set(0.18, -0.17, -0.45);
 pistolGroup.add(barrelMesh);
 
-// Brass muzzle & ornate inlays
 const muzzleRing = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.035, 12), brassMat);
 muzzleRing.rotation.x = Math.PI / 2;
 muzzleRing.position.set(0.18, -0.17, -0.65);
@@ -332,7 +430,6 @@ gripMesh.position.set(0.18, -0.29, -0.24);
 gripMesh.rotation.x = 0.45;
 pistolGroup.add(gripMesh);
 
-// Two-handed Cossack sleeves & hands holding the flintlock (matching reference!)
 const rightSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.36, 10), sleeveMat);
 rightSleeve.rotation.x = Math.PI / 2.4;
 rightSleeve.position.set(0.26, -0.38, -0.12);
@@ -356,7 +453,6 @@ const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), skinMat
 leftHand.position.set(0.13, -0.25, -0.34);
 pistolGroup.add(leftHand);
 
-// Muzzle flash light
 const muzzleFlashMesh = new THREE.Mesh(
   new THREE.SphereGeometry(0.08, 8, 8),
   new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0 })
@@ -366,7 +462,6 @@ pistolGroup.add(muzzleFlashMesh);
 
 viewmodelGroup.add(pistolGroup);
 
-// 3D Cossack Saber Viewmodel
 const saberGroup = new THREE.Group();
 const bladeMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.014, 0.58, 0.042),
@@ -389,75 +484,228 @@ saberGroup.add(hiltMesh);
 saberGroup.visible = false;
 viewmodelGroup.add(saberGroup);
 
-// === Build Detailed 3D Ukrainian Village Hut (Whitewashed Walls, Windows, Door, Thatched Roof, Ladder) ===
-function createUkrainianHut(cx, cz, w, d, addLadder = true) {
+function registerSolidTarget(mesh) {
+  solidRayMeshes.push(mesh);
+}
+
+function spawnBulletDecal(hitPoint, faceNormal, hitObject) {
+  if (!hitPoint || !faceNormal) return;
+  const decalMat = new THREE.MeshBasicMaterial({
+    map: texBulletHole,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2
+  });
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), decalMat);
+  const normalWorld = faceNormal.clone().transformDirection(hitObject.matrixWorld).normalize();
+  decal.position.copy(hitPoint).addScaledVector(normalWorld, 0.012);
+  decal.lookAt(decal.position.clone().add(normalWorld));
+  decal.rotateZ(Math.random() * Math.PI * 2);
+
+  worldGroup.add(decal);
+  bulletDecals.push(decal);
+  if (bulletDecals.length > 95) {
+    const old = bulletDecals.shift();
+    worldGroup.remove(old);
+  }
+}
+
+function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true) {
   const hutGroup = new THREE.Group();
   const wallH = 3.1;
   const roofH = 2.15;
+  const wallThick = 0.28;
+  const doorW = 1.25;
+  const doorH = 2.18;
 
-  // Whitewashed plaster walls
-  const wallMat = new THREE.MeshStandardMaterial({ map: texPlaster, roughness: 0.88 });
-  const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), wallMat);
-  wallMesh.position.set(cx, wallH / 2, cz);
-  wallMesh.castShadow = true;
-  wallMesh.receiveShadow = true;
-  hutGroup.add(wallMesh);
-
-  // Hip-style Straw Thatched Roof (4-sided pyramid overhanging the walls like reference!)
+  const wallMat = new THREE.MeshStandardMaterial({ map: texPlaster, roughness: 0.88, side: THREE.DoubleSide });
   const roofMat = new THREE.MeshStandardMaterial({ map: texThatch, roughness: 0.95 });
-  const roofRadius = Math.max(w, d) * 0.78;
+  const frameMat = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.8 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.35, transparent: true, opacity: 0.72 });
+
+  const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.08, d - 0.1), frameMat);
+  floorMesh.position.set(cx, 0.04, cz);
+  floorMesh.receiveShadow = true;
+  hutGroup.add(floorMesh);
+  registerSolidTarget(floorMesh);
+
+  function addWallSegment(wx, wy, wz, sw, sh, sd) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), wallMat);
+    m.position.set(wx, wy, wz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    hutGroup.add(m);
+    registerSolidTarget(m);
+    colliders.push({
+      minX: wx - sw / 2,
+      maxX: wx + sw / 2,
+      minZ: wz - sd / 2,
+      maxZ: wz + sd / 2,
+      height: wy + sh / 2
+    });
+  }
+
+  const frontZ = cz + d / 2;
+  const backZ = cz - d / 2;
+  const sideW = (w - doorW) / 2;
+
+  if (doorSide === 'front') {
+    addWallSegment(cx, wallH / 2, backZ, w, wallH, wallThick);
+    addWallSegment(cx - (doorW / 2 + sideW / 2), wallH / 2, frontZ, sideW, wallH, wallThick);
+    addWallSegment(cx + (doorW / 2 + sideW / 2), wallH / 2, frontZ, sideW, wallH, wallThick);
+    const lintelH = wallH - doorH;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW, lintelH, wallThick), wallMat);
+    lintel.position.set(cx, doorH + lintelH / 2, frontZ);
+    hutGroup.add(lintel);
+    registerSolidTarget(lintel);
+  } else {
+    addWallSegment(cx, wallH / 2, frontZ, w, wallH, wallThick);
+    addWallSegment(cx - (doorW / 2 + sideW / 2), wallH / 2, backZ, sideW, wallH, wallThick);
+    addWallSegment(cx + (doorW / 2 + sideW / 2), wallH / 2, backZ, sideW, wallH, wallThick);
+    const lintelH = wallH - doorH;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW, lintelH, wallThick), wallMat);
+    lintel.position.set(cx, doorH + lintelH / 2, backZ);
+    hutGroup.add(lintel);
+    registerSolidTarget(lintel);
+  }
+
+  addWallSegment(cx - w / 2, wallH / 2, cz, wallThick, wallH, d);
+  addWallSegment(cx + w / 2, wallH / 2, cz, wallThick, wallH, d);
+
+  const doorZ = doorSide === 'front' ? frontZ : backZ;
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(cx - doorW / 2 + 0.04, 0, doorZ);
+
+  const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.06, doorH - 0.04, 0.11), frameMat);
+  doorLeaf.position.set((doorW - 0.06) / 2, doorH / 2, 0);
+  doorLeaf.castShadow = true;
+  doorPivot.add(doorLeaf);
+  registerSolidTarget(doorLeaf);
+
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), brassMat);
+  handle.position.set(doorW - 0.22, 1.05, doorSide === 'front' ? 0.08 : -0.08);
+  doorPivot.add(handle);
+
+  hutGroup.add(doorPivot);
+
+  const doorCollider = {
+    minX: cx - doorW / 2,
+    maxX: cx + doorW / 2,
+    minZ: doorZ - 0.22,
+    maxZ: doorZ + 0.22,
+    height: doorH
+  };
+  colliders.push(doorCollider);
+
+  hutDoors.push({
+    pivot: doorPivot,
+    collider: doorCollider,
+    open: false,
+    angle: 0,
+    targetAngle: 0,
+    openDir: doorSide === 'front' ? -1.45 : 1.45,
+    x: cx,
+    z: doorZ
+  });
+
+  const roofRadius = Math.max(w, d) * 0.79;
   const roofGeo = new THREE.ConeGeometry(roofRadius, roofH, 4);
   roofGeo.rotateY(Math.PI / 4);
   const roofMesh = new THREE.Mesh(roofGeo, roofMat);
   roofMesh.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
   roofMesh.position.set(cx, wallH + roofH / 2 - 0.12, cz);
   roofMesh.castShadow = true;
-  roofMesh.receiveShadow = true;
   hutGroup.add(roofMesh);
+  registerSolidTarget(roofMesh);
 
-  // Brick/plaster chimney
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.55), wallMat);
   chimney.position.set(cx + w * 0.22, wallH + roofH * 0.72, cz - d * 0.15);
-  chimney.castShadow = true;
   hutGroup.add(chimney);
+  registerSolidTarget(chimney);
 
-  // Wooden Windows with warm interior glow on front & back faces
-  const frameMat = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.8 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.45 });
+  for (const sideX of [-1, 1]) {
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 1.05), frameMat);
+    winFrame.position.set(cx + sideX * (w / 2), 1.65, cz);
+    hutGroup.add(winFrame);
+    const winPane = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.78, 0.86), glassMat);
+    winPane.position.set(cx + sideX * (w / 2), 1.65, cz);
+    hutGroup.add(winPane);
+  }
 
-  for (const side of [-1, 1]) {
-    for (const wx of [-w * 0.24, w * 0.24]) {
-      const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.14), frameMat);
-      winFrame.position.set(cx + wx, 1.65, cz + side * (d / 2 + 0.02));
-      hutGroup.add(winFrame);
+  // Interior: Pich (stove), oak table, bread, bench, rushnyk
+  const pich = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.85, 1.35), wallMat);
+  pich.position.set(cx - w / 2 + 0.92, 0.92, cz - d / 2 + 0.88);
+  hutGroup.add(pich);
+  registerSolidTarget(pich);
 
-      const winPane = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.16), glassMat);
-      winPane.position.set(cx + wx, 1.65, cz + side * (d / 2 + 0.025));
-      hutGroup.add(winPane);
+  const pichFire = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, 0.42, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0xf97316 })
+  );
+  pichFire.position.set(cx - w / 2 + 0.92, 0.72, cz - d / 2 + 1.56);
+  hutGroup.add(pichFire);
+
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.85), frameMat);
+  tableTop.position.set(cx + w / 2 - 1.15, 0.78, cz);
+  hutGroup.add(tableTop);
+  registerSolidTarget(tableTop);
+
+  for (const lx of [-0.58, 0.58]) {
+    for (const lz of [-0.32, 0.32]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 0.08), frameMat);
+      leg.position.set(cx + w / 2 - 1.15 + lx, 0.38, cz + lz);
+      hutGroup.add(leg);
     }
   }
 
-  // Wooden Door on side face
-  const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.05, 1.05), frameMat);
-  doorMesh.position.set(cx + w / 2 + 0.02, 1.02, cz);
-  hutGroup.add(doorMesh);
+  const bread = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 })
+  );
+  bread.scale.set(1.2, 0.65, 1.0);
+  bread.position.set(cx + w / 2 - 1.15, 0.86, cz - 0.1);
+  hutGroup.add(bread);
 
-  // Wooden Wattle Fence ("тин") beside the hut
-  const fencePosts = 6;
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 0.34), frameMat);
+  bench.position.set(cx + w / 2 - 1.15, 0.46, cz + 0.68);
+  hutGroup.add(bench);
+
+  const rushnyk = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.65, 1.15),
+    new THREE.MeshBasicMaterial({ map: texRushnyk, side: THREE.DoubleSide })
+  );
+  rushnyk.position.set(cx + w / 2 - 0.22, 2.05, cz - d / 2 + 0.55);
+  rushnyk.rotation.y = -Math.PI / 4;
+  hutGroup.add(rushnyk);
+
+  const interiorLight = new THREE.PointLight(0xffb74d, 1.35, 7.5);
+  interiorLight.position.set(cx, 2.35, cz);
+  hutGroup.add(interiorLight);
+
+  // Exterior fence with clay jugs
+  const fencePosts = 5;
   for (let i = 0; i < fencePosts; i++) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 6), frameMat);
-    post.position.set(cx - w / 2 - 0.5 - i * 0.55, 0.57, cz + d / 2 - 0.2);
-    post.castShadow = true;
+    const px = cx - w / 2 - 0.45 - i * 0.52;
+    const pz = cz + d / 2 - 0.15;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.15, 6), frameMat);
+    post.position.set(px, 0.57, pz);
     hutGroup.add(post);
-  }
-  const rail1 = new THREE.Mesh(new THREE.BoxGeometry(fencePosts * 0.55, 0.08, 0.06), frameMat);
-  rail1.position.set(cx - w / 2 - 0.5 - (fencePosts * 0.55) / 2, 0.45, cz + d / 2 - 0.2);
-  hutGroup.add(rail1);
-  const rail2 = rail1.clone();
-  rail2.position.y = 0.82;
-  hutGroup.add(rail2);
+    registerSolidTarget(post);
 
-  // Ladder attached cleanly to the hut wall so player can climb onto the thatch roof!
+    if (i % 2 === 1) {
+      const jug = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.65 })
+      );
+      jug.scale.set(0.9, 1.25, 0.9);
+      jug.position.set(px, 1.22, pz);
+      jug.rotation.z = 0.25;
+      hutGroup.add(jug);
+      registerSolidTarget(jug);
+    }
+  }
+
   let ladderPos = null;
   if (addLadder) {
     const lx = cx - w / 2 - 0.22;
@@ -481,45 +729,154 @@ function createUkrainianHut(cx, cz, w, d, addLadder = true) {
   }
 
   worldGroup.add(hutGroup);
-
-  // Register solid wall collider (player can still climb on top when player.y >= wallH)
-  colliders.push({
-    minX: cx - w / 2 - 0.15,
-    maxX: cx + w / 2 + 0.15,
-    minZ: cz - d / 2 - 0.15,
-    maxZ: cz + d / 2 + 0.15,
-    height: wallH,
-    isHut: true
-  });
-
   huts.push({ cx, cz, w, d, wallH, roofH, ladderPos });
 }
 
-// === Village Props from Reference Image (Carts, Haystacks, Firewood, Clay Stove) ===
-function addVillageProps() {
+function addUkrainianVillageDetails() {
   const woodMatProp = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.85 });
   const hayMat = new THREE.MeshStandardMaterial({ map: texThatch, roughness: 0.95 });
-  const clayMat = new THREE.MeshStandardMaterial({ map: texPlaster, roughness: 0.9 });
 
-  // Haystacks ("копиці сіна")
+  // Well with crane
+  const wellGrp = new THREE.Group();
+  const wellBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.45), woodMatProp);
+  wellBox.position.y = 0.475;
+  wellBox.castShadow = true;
+  wellGrp.add(wellBox);
+  registerSolidTarget(wellBox);
+
+  const waterDisk = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.15),
+    new THREE.MeshBasicMaterial({ color: 0x0369a1 })
+  );
+  waterDisk.rotation.x = -Math.PI / 2;
+  waterDisk.position.y = 0.82;
+  wellGrp.add(waterDisk);
+
+  const forkPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.7, 8), woodMatProp);
+  forkPost.position.set(-1.35, 1.35, 0);
+  wellGrp.add(forkPost);
+  registerSolidTarget(forkPost);
+
+  const craneBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 4.4, 8), woodMatProp);
+  craneBeam.position.set(-0.35, 2.75, 0);
+  craneBeam.rotation.z = -0.28;
+  wellGrp.add(craneBeam);
+
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.28, 10), woodMatProp);
+  bucket.position.set(0.35, 1.45, 0);
+  wellGrp.add(bucket);
+
+  wellGrp.position.set(0, 0, -2.5);
+  worldGroup.add(wellGrp);
+  colliders.push({ minX: -0.8, maxX: 0.8, minZ: -3.3, maxZ: -1.7, height: 1.0 });
+
+  // Windmill
+  const millGrp = new THREE.Group();
+  const millBody = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.3, 6.2, 8), woodMatProp);
+  millBody.position.y = 3.1;
+  millBody.castShadow = true;
+  millGrp.add(millBody);
+  registerSolidTarget(millBody);
+
+  const millCap = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.8, 8), hayMat);
+  millCap.position.y = 7.0;
+  millGrp.add(millCap);
+
+  windmillBlades = new THREE.Group();
+  windmillBlades.position.set(0, 5.4, 1.85);
+  const sailMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85, side: THREE.DoubleSide });
+  for (let b = 0; b < 4; b++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (b * Math.PI) / 2;
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.6, 0.12), woodMatProp);
+    spar.position.y = 1.8;
+    arm.add(spar);
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 2.7), sailMat);
+    sail.position.set(0.38, 2.1, 0.04);
+    arm.add(sail);
+    windmillBlades.add(arm);
+  }
+  millGrp.add(windmillBlades);
+  millGrp.position.set(27, 0, -26);
+  millGrp.rotation.y = -0.5;
+  worldGroup.add(millGrp);
+  colliders.push({ minX: 24.8, maxX: 29.2, minZ: -28.2, maxZ: -23.8, height: 6.5 });
+
+  // Sunflowers & Pumpkins
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.8 });
+  const petalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.25 });
+  const seedMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.9 });
+  const pumpkinMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 });
+
+  const sunflowerSpots = [
+    [-6.2, -9.2], [-6.8, -8.8], [6.5, -8.8], [7.1, -9.3],
+    [-7.5, 7.2], [-8.1, 7.6], [7.8, 7.8], [8.4, 8.2],
+    [-19.2, -15.2], [19.4, -14.2], [-18.5, 16.2], [18.8, 16.6]
+  ];
+  for (const [sx, sz] of sunflowerSpots) {
+    const sf = new THREE.Group();
+    const h = 1.65 + (Math.abs(sx * 7 + sz) % 5) * 0.14;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, h, 6), stemMat);
+    stem.position.y = h / 2;
+    sf.add(stem);
+
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12), petalMat);
+    head.rotation.x = Math.PI / 2;
+    head.position.set(0, h, 0.03);
+    sf.add(head);
+
+    const center = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.07, 12), seedMat);
+    center.rotation.x = Math.PI / 2;
+    center.position.set(0, h, 0.035);
+    sf.add(center);
+
+    sf.position.set(sx, 0, sz);
+    sf.rotation.y = (sx + sz) * 0.5;
+    worldGroup.add(sf);
+  }
+
+  const pumpkinSpots = [
+    [-5.8, -8.6], [-6.3, -8.3], [6.8, -8.2], [-7.2, 6.7], [8.1, 7.3], [-18.8, -14.6], [19.1, 15.9]
+  ];
+  for (const [px, pz] of pumpkinSpots) {
+    const pk = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), pumpkinMat);
+    pk.scale.set(1.2, 0.82, 1.2);
+    pk.position.set(px, 0.21, pz);
+    pk.castShadow = true;
+    worldGroup.add(pk);
+    registerSolidTarget(pk);
+  }
+
+  const logSpots = [
+    [-13.2, -12.0], [13.8, -11.5], [-14.5, 4.5], [15.2, 5.0]
+  ];
+  for (const [lx, lz] of logSpots) {
+    const pile = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 1.85), woodMatProp);
+    pile.position.set(lx, 0.475, lz);
+    pile.castShadow = true;
+    worldGroup.add(pile);
+    registerSolidTarget(pile);
+    colliders.push({ minX: lx - 0.4, maxX: lx + 0.4, minZ: lz - 0.95, maxZ: lz + 0.95, height: 1.0 });
+  }
+
   const haystackCoords = [
-    [-11, -6], [13, 8], [-16, 15], [17, -14], [4, 19]
+    [-11.5, -4.5], [13.5, 9.5], [-16.5, 14.5], [17.5, -13.5], [4.5, 19.5]
   ];
   for (const [hx, hz] of haystackCoords) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.65, 1.3, 14), hayMat);
     base.position.set(hx, 0.65, hz);
     base.castShadow = true;
     worldGroup.add(base);
+    registerSolidTarget(base);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1.48, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), hayMat);
     dome.position.set(hx, 1.25, hz);
-    dome.castShadow = true;
     worldGroup.add(dome);
+    registerSolidTarget(dome);
     colliders.push({ minX: hx - 1.35, maxX: hx + 1.35, minZ: hz - 1.35, maxZ: hz + 1.35, height: 2.2 });
   }
 
-  // Wooden Carts ("вози")
   const cartCoords = [
-    [6.5, -5.5], [-7.5, 9.5], [12.5, -16.5]
+    [6.5, -4.5], [-7.5, 10.5], [12.5, -16.5]
   ];
   for (const [cx, cz] of cartCoords) {
     const cart = new THREE.Group();
@@ -527,6 +884,7 @@ function addVillageProps() {
     bed.position.set(0, 0.72, 0);
     bed.castShadow = true;
     cart.add(bed);
+    registerSolidTarget(bed);
 
     const wheelGeo = new THREE.TorusGeometry(0.45, 0.06, 8, 16);
     for (const wx of [-0.75, 0.75]) {
@@ -534,6 +892,7 @@ function addVillageProps() {
         const w = new THREE.Mesh(wheelGeo, woodMatProp);
         w.position.set(wx, 0.45, wz);
         cart.add(w);
+        registerSolidTarget(w);
       }
     }
     cart.position.set(cx, 0, cz);
@@ -541,33 +900,16 @@ function addVillageProps() {
     worldGroup.add(cart);
     colliders.push({ minX: cx - 1.2, maxX: cx + 1.2, minZ: cz - 0.8, maxZ: cz + 0.8, height: 1.1 });
   }
-
-  // Outdoor Clay Stove ("піч біля хати" as on the left in reference image)
-  const stove = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.65, 1.35), clayMat);
-  body.position.set(0, 0.82, 0);
-  body.castShadow = true;
-  stove.add(body);
-  const firebox = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.5, 12, 1, false, 0, Math.PI),
-    new THREE.MeshBasicMaterial({ color: 0xf97316 })
-  );
-  firebox.rotation.z = Math.PI / 2;
-  firebox.rotation.y = Math.PI / 2;
-  firebox.position.set(0.65, 0.75, 0);
-  stove.add(firebox);
-  stove.position.set(-5.2, 0, -9.2);
-  worldGroup.add(stove);
-  colliders.push({ minX: -6.0, maxX: -4.4, minZ: -10.0, maxZ: -8.4, height: 1.7 });
 }
 
-// === Build Complete 3D Level for Current Era ===
 function buildLevel3D(eraIdx) {
-  // Clear previous level objects
   while (worldGroup.children.length > 0) {
     worldGroup.remove(worldGroup.children[0]);
   }
   colliders = [];
+  solidRayMeshes = [];
+  bulletDecals = [];
+  hutDoors = [];
   huts = [];
   enemies = [];
   pickups = [];
@@ -582,9 +924,8 @@ function buildLevel3D(eraIdx) {
 
   const era = ERAS[eraIdx] || ERAS[0];
   scene.background = new THREE.Color(era.skyColor);
-  scene.fog = new THREE.FogExp2(era.fogColor, 0.0165);
+  scene.fog = new THREE.FogExp2(era.fogColor, 0.0155);
 
-  // Golden-hour warm directional sunlight + hemisphere sky/ground bounce
   const hemiLight = new THREE.HemisphereLight(era.sunColor, 0x3b2816, 0.95);
   worldGroup.add(hemiLight);
 
@@ -602,7 +943,6 @@ function buildLevel3D(eraIdx) {
   sunLight.shadow.camera.bottom = -d;
   worldGroup.add(sunLight);
 
-  // Glowing sunset disc in the sky
   const sunDisc = new THREE.Mesh(
     new THREE.SphereGeometry(5.5, 20, 20),
     new THREE.MeshBasicMaterial({ color: 0xffe49e, fog: false })
@@ -610,7 +950,6 @@ function buildLevel3D(eraIdx) {
   sunDisc.position.set(55, 24, -68);
   worldGroup.add(sunDisc);
 
-  // Village Ground Plane
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(96, 96),
     new THREE.MeshStandardMaterial({ map: texGround, roughness: 0.94 })
@@ -618,17 +957,17 @@ function buildLevel3D(eraIdx) {
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.receiveShadow = true;
   worldGroup.add(groundMesh);
+  registerSolidTarget(groundMesh);
 
-  // Perimeter Palisade / Wooden Village Fence (keeps player inside 84x84 arena)
   const fenceMat = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.85 });
   const halfArena = 40;
   const northWall = new THREE.Mesh(new THREE.BoxGeometry(82, 2.8, 0.8), fenceMat);
   northWall.position.set(0, 1.4, -halfArena);
-  worldGroup.add(northWall);
-  const southWall = northWall.clone(); southWall.position.z = halfArena; worldGroup.add(southWall);
+  worldGroup.add(northWall); registerSolidTarget(northWall);
+  const southWall = northWall.clone(); southWall.position.z = halfArena; worldGroup.add(southWall); registerSolidTarget(southWall);
   const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.8, 82), fenceMat);
-  westWall.position.set(-halfArena, 1.4, 0); worldGroup.add(westWall);
-  const eastWall = westWall.clone(); eastWall.position.x = halfArena; worldGroup.add(eastWall);
+  westWall.position.set(-halfArena, 1.4, 0); worldGroup.add(westWall); registerSolidTarget(westWall);
+  const eastWall = westWall.clone(); eastWall.position.x = halfArena; worldGroup.add(eastWall); registerSolidTarget(eastWall);
 
   colliders.push(
     { minX: -41, maxX: 41, minZ: -41, maxZ: -39.5, height: 4 },
@@ -637,30 +976,28 @@ function buildLevel3D(eraIdx) {
     { minX: 39.5, maxX: 41, minZ: -41, maxZ: 41, height: 4 }
   );
 
-  // Place 8 Ukrainian Village Huts with thatched roofs, windows, and ladders!
   const hutLayouts = [
-    [-9.5, -12.0, 6.2, 4.8, true],
-    [10.0, -11.5, 6.4, 5.0, true],
-    [-11.0, 4.5, 6.0, 4.8, true],
-    [11.5, 5.0, 6.4, 5.0, true],
-    [-23.0, -18.0, 6.6, 5.2, true],
-    [23.0, -17.0, 6.6, 5.2, true],
-    [-22.0, 19.0, 6.4, 5.0, true],
-    [22.5, 19.5, 6.6, 5.2, true]
+    [-9.5, -12.5, 6.2, 5.0, 'front', true],
+    [10.0, -12.0, 6.4, 5.2, 'front', true],
+    [-11.0, 4.5, 6.0, 5.0, 'back', true],
+    [11.5, 5.0, 6.4, 5.2, 'back', true],
+    [-23.0, -18.0, 6.6, 5.4, 'front', true],
+    [23.0, -17.0, 6.6, 5.4, 'front', true],
+    [-22.0, 19.0, 6.4, 5.2, 'back', true],
+    [22.5, 19.5, 6.6, 5.4, 'back', true]
   ];
-  for (const [hx, hz, hw, hd, hasLad] of hutLayouts) {
-    createUkrainianHut(hx, hz, hw, hd, hasLad);
+  for (const [hx, hz, hw, hd, dSide, hasLad] of hutLayouts) {
+    createEnterableHut(hx, hz, hw, hd, dSide, hasLad);
   }
 
-  addVillageProps();
+  addUkrainianVillageDetails();
 
-  // Random Safe Spawn along the open village road!
   const safeRoadSpawns = [
     { x: 0, z: 24, yaw: 0 },
     { x: 0, z: -26, yaw: Math.PI },
     { x: -24, z: 0, yaw: -Math.PI / 2 },
     { x: 24, z: 0, yaw: Math.PI / 2 },
-    { x: 0, z: 0, yaw: 0 }
+    { x: 0, z: 4.5, yaw: 0 }
   ];
   const chosenSpawn = safeRoadSpawns[Math.floor(Math.random() * safeRoadSpawns.length)];
   player.x = chosenSpawn.x;
@@ -670,12 +1007,12 @@ function buildLevel3D(eraIdx) {
   player.yaw = chosenSpawn.yaw;
   player.pitch = 0;
   player.onRoof = false;
+  player.maxAmmo = currentDiff.maxAmmo;
   player.ammo = player.maxAmmo;
   player.reloading = false;
 
-  // Spawn Animated 3D Billboard Enemies (using our extracted 6-frame walk sprite sheets!)
   const enemyConfigs = [
-    { x: -3.5, z: -6.0, hp: 90, speed: 3.1, dmg: 7, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
+    { x: -3.5, z: -6.5, hp: 90, speed: 3.1, dmg: 7, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
     { x: 4.5, z: -8.0, hp: 85, speed: 2.9, dmg: 7, frames: ['sprite_raider_gun_run_0.png','sprite_raider_gun_run_1.png','sprite_raider_gun_run_2.png','sprite_raider_gun_run_3.png','sprite_raider_gun_run_4.png','sprite_raider_gun_run_5.png'] },
     { x: -5.0, z: 12.0, hp: 80, speed: 3.3, dmg: 6, frames: ['sprite_ghoul_run_0.png','sprite_ghoul_run_1.png','sprite_ghoul_run_2.png','sprite_ghoul_run_3.png','sprite_ghoul_run_4.png','sprite_ghoul_run_5.png'] },
     { x: 16.0, z: -4.0, hp: 95, speed: 3.0, dmg: 8, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
@@ -699,14 +1036,15 @@ function buildLevel3D(eraIdx) {
     mesh.position.set(cfg.x, 1.12, cfg.z);
     worldGroup.add(mesh);
 
+    const scaledHp = Math.round((cfg.hp + eraIdx * 20) * currentDiff.enemyHpMult);
     enemies.push({
       mesh,
       x: cfg.x,
       z: cfg.z,
-      hp: cfg.hp + eraIdx * 20,
-      maxHp: cfg.hp + eraIdx * 20,
-      speed: cfg.speed,
-      damage: cfg.dmg,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      speed: cfg.speed * currentDiff.enemySpeedMult,
+      damage: Math.max(2, Math.round(cfg.dmg * currentDiff.enemyDmgMult)),
       alive: true,
       attackTimer: 0.9 + Math.random(),
       stunTimer: 0,
@@ -716,16 +1054,15 @@ function buildLevel3D(eraIdx) {
     });
   }
 
-  // Spawn Pickups: Hearts (+50% HP), Ammo Crates, and 6-second Time-Slow Clocks ("Часіки")
   const pickupList = [
+    { type: 'heart', x: -9.5, z: -12.5 },
+    { type: 'ammo', x: 10.0, z: -12.0 },
+    { type: 'clock', x: -11.0, z: 4.5 },
+    { type: 'heart', x: 11.5, z: 5.0 },
     { type: 'heart', x: -3.0, z: 4.0 },
-    { type: 'heart', x: 14.0, z: -2.0 },
-    { type: 'heart', x: -15.0, z: -14.0 },
     { type: 'ammo', x: 3.5, z: 6.5 },
-    { type: 'ammo', x: -12.0, z: -4.0 },
-    { type: 'ammo', x: 15.0, z: 16.0 },
     { type: 'clock', x: 0.0, z: -9.5 },
-    { type: 'clock', x: -18.5, z: 6.0 }
+    { type: 'ammo', x: 15.0, z: 16.0 }
   ];
   for (const p of pickupList) {
     let mesh;
@@ -751,7 +1088,6 @@ function buildLevel3D(eraIdx) {
     pickups.push({ mesh, type: p.type, x: p.x, z: p.z, collected: false, phase: Math.random() * 6 });
   }
 
-  // Spawn Explosive Powder Barrels ("бочки з порохом")
   const barrelCoords = [
     [-2.5, -10.5], [5.5, -2.5], [-6.5, 3.0], [11.0, 11.0], [-14.5, 11.0], [18.5, -9.0]
   ];
@@ -760,18 +1096,16 @@ function buildLevel3D(eraIdx) {
   for (const [bx, bz] of barrelCoords) {
     const g = new THREE.Group();
     const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 14), barrelMat);
-    cyl.position.y = 0.525;
-    cyl.castShadow = true;
-    g.add(cyl);
+    cyl.position.y = 0.525; cyl.castShadow = true;
+    g.add(cyl); registerSolidTarget(cyl);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.435, 0.435, 0.22, 14), bandMat);
     band.position.y = 0.55;
-    g.add(band);
+    g.add(band); registerSolidTarget(band);
     g.position.set(bx, 0, bz);
     worldGroup.add(g);
     barrels.push({ mesh: g, x: bx, z: bz, exploded: false, blastTimer: 0 });
   }
 
-  // Spawn High-Bounce Trampolines (5x higher launch!)
   const trampCoords = [
     [0.0, 12.0], [18.0, 0.0], [-18.0, 0.0]
   ];
@@ -785,7 +1119,6 @@ function buildLevel3D(eraIdx) {
     trampolines.push({ mesh: tMesh, x: tx, z: tz });
   }
 
-  // Spawn Tied Cossack Ally at Wooden Post (hit post with saber [2] to free him!)
   const allyCoords = [
     [3.5, -13.5], [-13.5, 14.0]
   ];
@@ -793,7 +1126,7 @@ function buildLevel3D(eraIdx) {
     const grp = new THREE.Group();
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.3, 10), fenceMat);
     post.position.set(0, 1.15, -0.18);
-    grp.add(post);
+    grp.add(post); registerSolidTarget(post);
 
     const allyMat = new THREE.MeshBasicMaterial({
       map: getSpriteTex('sprite_enemy_past.png'),
@@ -810,7 +1143,6 @@ function buildLevel3D(eraIdx) {
     tiedAllies.push({ group: grp, postMesh: post, spriteMesh: spMesh, x: ax, z: az, freed: false, cooldown: 0 });
   }
 
-  // Ambient Floating Golden Sunset Embers
   const emberCount = 180;
   const emberPos = new Float32Array(emberCount * 3);
   for (let i = 0; i < emberCount; i++) {
@@ -827,10 +1159,9 @@ function buildLevel3D(eraIdx) {
   worldGroup.add(emberPoints);
 
   updateHUD();
-  showBanner(`${era.name} — 3D Село на заході сонця! Вилазь на стріхи [E], бий шаблею стовпи, стріляй у бочки!`, 3400);
+  showBanner(`${era.name} (${currentDiff.label}) — Підходь до дверей хат і натискай [E], щоб зайти всередину!`, 3400);
 }
 
-// === Line-of-Sight Check (so enemies behind walls cannot see or shoot through huts!) ===
 function isBlockedByWall(x1, z1, x2, z2) {
   const steps = Math.ceil(Math.hypot(x2 - x1, z2 - z1) * 3);
   for (let i = 1; i < steps; i++) {
@@ -838,7 +1169,8 @@ function isBlockedByWall(x1, z1, x2, z2) {
     const px = x1 + (x2 - x1) * t;
     const pz = z1 + (z2 - z1) * t;
     for (const c of colliders) {
-      if (px >= c.minX && px <= c.maxX && pz >= c.minZ && pz <= c.maxZ && c.height > 2.0) {
+      if (c.height <= 1.2) continue;
+      if (px >= c.minX && px <= c.maxX && pz >= c.minZ && pz <= c.maxZ) {
         return true;
       }
     }
@@ -846,7 +1178,6 @@ function isBlockedByWall(x1, z1, x2, z2) {
   return false;
 }
 
-// === Blood Splashes & Gunsmoke Particles ===
 function spawnBloodSplash3D(x, y, z, count = 12) {
   const bMat = new THREE.MeshBasicMaterial({ color: 0xb91c1c });
   for (let i = 0; i < count; i++) {
@@ -887,7 +1218,6 @@ function spawnGunSmoke3D() {
   }
 }
 
-// === Blinking Poop / Gravestone Death Markers ===
 function spawnDeathMarker3D(x, z) {
   const grp = new THREE.Group();
   const isPoop = Math.random() < 0.55;
@@ -922,7 +1252,6 @@ function spawnDeathMarker3D(x, z) {
   deathMarkers.push({ group: grp, eyeLeft, eyeRight, isPoop, phase: Math.random() * 3.5 });
 }
 
-// === Explode Powder Barrel ===
 function detonateBarrel3D(barrel) {
   if (barrel.exploded) return;
   barrel.exploded = true;
@@ -941,7 +1270,7 @@ function detonateBarrel3D(barrel) {
     if (!e.alive) continue;
     const d = Math.hypot(e.x - barrel.x, e.z - barrel.z);
     if (d <= radius) {
-      e.hp -= Math.round(125 * (1 - d / (radius + 1)));
+      e.hp -= Math.round(130 * (1 - d / (radius + 1)));
       e.hitFlash = 0.25;
       spawnBloodSplash3D(e.x, 1.1, e.z, 14);
       hits++;
@@ -958,7 +1287,6 @@ function detonateBarrel3D(barrel) {
   updateHUD();
 }
 
-// === Player Combat: Shoot Flintlock or Swing Cossack Saber ===
 const raycaster = new THREE.Raycaster();
 
 function performAttack() {
@@ -969,7 +1297,6 @@ function performAttack() {
     player.recoil = 1.0;
     playSfx('saber');
 
-    // Check tied Cossack posts within 3.2m
     for (const ally of tiedAllies) {
       if (ally.freed) continue;
       if (Math.hypot(ally.x - player.x, ally.z - player.z) <= 3.4) {
@@ -983,8 +1310,8 @@ function performAttack() {
       }
     }
 
-    // Melee hit enemies in front cone
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const dmg = Math.round(68 * currentDiff.playerDmgMult);
     for (const e of enemies) {
       if (!e.alive) continue;
       const toE = new THREE.Vector3(e.x - player.x, 0, e.z - player.z);
@@ -992,7 +1319,7 @@ function performAttack() {
       if (dist <= 3.4) {
         toE.normalize();
         if (forward.dot(toE) > 0.55) {
-          e.hp -= 65;
+          e.hp -= dmg;
           e.hitFlash = 0.2;
           playSfx('hit');
           showHitmarker();
@@ -1011,7 +1338,6 @@ function performAttack() {
     return;
   }
 
-  // Pistol Fire
   if (player.ammo <= 0) {
     reloadWeapon();
     return;
@@ -1026,41 +1352,39 @@ function performAttack() {
   spawnGunSmoke3D();
   updateHUD();
 
-  // 3D Raycast from camera center against barrels and enemies
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  const rayOrigin = raycaster.ray.origin;
+  const rayDir = raycaster.ray.direction;
 
-  // Check powder barrels first
+  const worldHits = raycaster.intersectObjects(solidRayMeshes, false);
+  const closestSolidDist = worldHits.length > 0 ? worldHits[0].distance : 75;
+
   for (const b of barrels) {
     if (b.exploded) continue;
     const hits = raycaster.intersectObject(b.mesh, true);
-    if (hits.length > 0 && hits[0].distance < 55 && !isBlockedByWall(player.x, player.z, b.x, b.z)) {
+    if (hits.length > 0 && hits[0].distance <= closestSolidDist + 0.15) {
       detonateBarrel3D(b);
       return;
     }
   }
 
-  // Check enemies (with slight generous cone assist)
   let hitEnemy = null;
-  let bestDist = 60;
-  const rayOrigin = raycaster.ray.origin;
-  const rayDir = raycaster.ray.direction;
-
+  let bestEnemyDist = closestSolidDist;
   for (const e of enemies) {
     if (!e.alive) continue;
     const center = new THREE.Vector3(e.x, 1.15, e.z);
     const toCenter = center.clone().sub(rayOrigin);
     const proj = toCenter.dot(rayDir);
-    if (proj < 0.3 || proj > bestDist) continue;
+    if (proj < 0.3 || proj > bestEnemyDist) continue;
     const closestPt = rayOrigin.clone().addScaledVector(rayDir, proj);
-    const perpOffset = closestPt.distanceTo(center);
-    if (perpOffset <= 0.78 && !isBlockedByWall(player.x, player.z, e.x, e.z)) {
-      bestDist = proj;
+    if (closestPt.distanceTo(center) <= 0.78) {
+      bestEnemyDist = proj;
       hitEnemy = e;
     }
   }
 
   if (hitEnemy) {
-    hitEnemy.hp -= 52;
+    hitEnemy.hp -= Math.round(54 * currentDiff.playerDmgMult);
     hitEnemy.hitFlash = 0.2;
     score += 25;
     playSfx('hit');
@@ -1074,6 +1398,11 @@ function performAttack() {
       checkLevelComplete();
     }
     updateHUD();
+  } else if (worldHits.length > 0 && worldHits[0].distance < 65) {
+    const h = worldHits[0];
+    if (h.face) {
+      spawnBulletDecal(h.point, h.face.normal, h.object);
+    }
   }
 }
 
@@ -1092,9 +1421,20 @@ function switchWeapon(w) {
   updateHUD();
 }
 
-// === Climb Ladder onto Hut Roof [E / F] ===
-function toggleHutLadder() {
+function interactWorld() {
   if (gameState !== 'playing') return;
+
+  for (const d of hutDoors) {
+    if (Math.hypot(player.x - d.x, player.z - d.z) <= 2.55) {
+      d.open = !d.open;
+      d.targetAngle = d.open ? d.openDir : 0;
+      d.collider.height = d.open ? 0 : 2.18;
+      playSfx('door');
+      showBanner(d.open ? '🚪 Двері хати відчинено — заходь у світлицю!' : '🚪 Двері хати зачинено', 1500);
+      return;
+    }
+  }
+
   if (player.onRoof) {
     player.onRoof = false;
     player.y = 1.72;
@@ -1102,10 +1442,11 @@ function toggleHutLadder() {
     showBanner('🪜 Спустився зі стріхи хати на землю', 1400);
     return;
   }
+
   for (const h of huts) {
     if (!h.ladderPos) continue;
-    const d = Math.hypot(player.x - h.ladderPos.x, player.z - h.ladderPos.z);
-    if (d <= 1.85) {
+    const dist = Math.hypot(player.x - h.ladderPos.x, player.z - h.ladderPos.z);
+    if (dist <= 2.0) {
       player.onRoof = true;
       player.x = h.cx;
       player.z = h.cz;
@@ -1119,7 +1460,6 @@ function toggleHutLadder() {
   }
 }
 
-// === Cossack Adrenaline Dash [G] & War Cry Shockwave [C] ===
 function triggerDash() {
   if (gameState !== 'playing' || player.dashCooldown > 0) return;
   player.dashTimer = 0.25;
@@ -1161,7 +1501,6 @@ function triggerWarCry() {
   updateHUD();
 }
 
-// === Controls (Keyboard, Mouse PointerLock & Touch) ===
 const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
@@ -1171,7 +1510,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') switchWeapon('pistol');
   if (e.code === 'Digit2') switchWeapon('saber');
   if (e.code === 'KeyQ') switchWeapon(player.weapon === 'pistol' ? 'saber' : 'pistol');
-  if (e.code === 'KeyE' || e.code === 'KeyF') toggleHutLadder();
+  if (e.code === 'KeyE' || e.code === 'KeyF') interactWorld();
   if (e.code === 'KeyG') triggerDash();
   if (e.code === 'KeyC') triggerWarCry();
 });
@@ -1179,7 +1518,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 canvas.addEventListener('mousedown', (e) => {
   if (gameState !== 'playing') return;
-  if (document.pointerLockElement !== canvas) {
+  if (document.pointerLockElement !== canvas && !('ontouchstart' in window)) {
     canvas.requestPointerLock();
   }
   if (e.button === 0) performAttack();
@@ -1192,20 +1531,104 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 
-// Mobile buttons
-document.querySelectorAll('.m-btn[data-key]').forEach(btn => {
-  const code = btn.getAttribute('data-key');
-  btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[code] = true; });
-  btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[code] = false; });
-});
+let lookTouchId = null;
+let lastLookX = 0, lastLookY = 0;
+canvas.addEventListener('touchstart', (e) => {
+  if (gameState !== 'playing') return;
+  for (const t of e.changedTouches) {
+    if (lookTouchId === null) {
+      lookTouchId = t.identifier;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+    }
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchmove', (e) => {
+  if (gameState !== 'playing') return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      const dx = t.clientX - lastLookX;
+      const dy = t.clientY - lastLookY;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+      player.yaw -= dx * 0.0055;
+      player.pitch = Math.max(-0.85, Math.min(0.85, player.pitch - dy * 0.0045));
+    }
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) lookTouchId = null;
+  }
+}, { passive: true });
+
+// Analog Stick Centered inside D-Pad Crosshair
+const dpadPad = document.getElementById('dpad-joystick-pad');
+const stickKnob = document.getElementById('joystick-stick');
+let joyVecX = 0;
+let joyVecY = 0;
+let joyTouchId = null;
+
+function updateJoystickFromClient(clientX, clientY) {
+  const rect = dpadPad.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.34;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  stickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyVecX = dx / maxR;
+  joyVecY = -dy / maxR;
+}
+
+function resetJoystick() {
+  joyTouchId = null;
+  joyVecX = 0;
+  joyVecY = 0;
+  stickKnob.style.transform = 'translate(-50%, -50%)';
+}
+
+if (dpadPad) {
+  dpadPad.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystickFromClient(t.clientX, t.clientY);
+  }, { passive: false });
+
+  dpadPad.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        updateJoystickFromClient(t.clientX, t.clientY);
+      }
+    }
+  }, { passive: false });
+
+  dpadPad.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) resetJoystick();
+    }
+  });
+  dpadPad.addEventListener('touchcancel', resetJoystick);
+}
+
 document.getElementById('m-fire').addEventListener('touchstart', (e) => { e.preventDefault(); performAttack(); });
-document.getElementById('m-action').addEventListener('touchstart', (e) => { e.preventDefault(); toggleHutLadder(); });
+document.getElementById('m-action').addEventListener('touchstart', (e) => { e.preventDefault(); interactWorld(); });
+document.getElementById('m-reload').addEventListener('touchstart', (e) => { e.preventDefault(); reloadWeapon(); });
+document.getElementById('m-weapon').addEventListener('touchstart', (e) => { e.preventDefault(); switchWeapon(player.weapon === 'pistol' ? 'saber' : 'pistol'); });
 document.getElementById('m-look-left').addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowLeft'] = true; });
 document.getElementById('m-look-left').addEventListener('touchend', (e) => { e.preventDefault(); keys['ArrowLeft'] = false; });
 document.getElementById('m-look-right').addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowRight'] = true; });
 document.getElementById('m-look-right').addEventListener('touchend', (e) => { e.preventDefault(); keys['ArrowRight'] = false; });
 
-// === UI & Game State Helpers ===
 function showHitmarker() {
   hitmarkerEl.classList.remove('hidden');
   clearTimeout(hitmarkerEl._t);
@@ -1222,6 +1645,7 @@ function showBanner(msg, ms = 2200) {
 function updateHUD() {
   const era = ERAS[currentEraIdx] || ERAS[0];
   eraNameEl.textContent = era.name;
+  diffBadgeEl.textContent = currentDiff.label;
   const alive = enemies.filter(e => e.alive).length;
   enemiesLeftEl.textContent = `${alive} / ${enemies.length}`;
   scoreValEl.textContent = score;
@@ -1253,7 +1677,7 @@ function checkLevelComplete() {
     const isLast = currentEraIdx >= ERAS.length - 1;
     document.getElementById('end-title').textContent = isLast ? 'ПЕРЕМОГА УКРАЇНИ КРІЗЬ ВІКИ!' : `${ERAS[currentEraIdx].name} — ЗАЧИЩЕНО!`;
     document.getElementById('end-desc').textContent = isLast ? 'Усі ворожі загони розбито!' : 'Готовий перейти до наступної епохи?';
-    document.getElementById('end-score').textContent = `Рахунок: ${score}`;
+    document.getElementById('end-score').textContent = `Рахунок: ${score} (${currentDiff.label})`;
     restartBtn.textContent = isLast ? 'ГРАТИ ЗНОВУ' : 'НАСТУПНА ЕПОХА';
   }
 }
@@ -1264,7 +1688,7 @@ function triggerGameOver() {
   hud.classList.add('hidden');
   endOverlay.classList.remove('hidden');
   document.getElementById('end-title').textContent = 'КОЗАК ПОЛІГ У БОЮ';
-  document.getElementById('end-desc').textContent = 'Спробуй ще раз — використовуй укриття, ривок [G] та бочки з порохом!';
+  document.getElementById('end-desc').textContent = 'Спробуй ще раз — заходь у хати, використовуй ривок [G] та бочки!';
   document.getElementById('end-score').textContent = `Рахунок: ${score}`;
   restartBtn.textContent = 'СПРОБУВАТИ ЗНОВУ';
 }
@@ -1272,14 +1696,16 @@ function triggerGameOver() {
 startBtn.addEventListener('click', () => {
   score = 0;
   currentEraIdx = 0;
-  player.hp = 100;
-  player.maxHp = 100;
+  player.hp = currentDiff.playerHp;
+  player.maxHp = currentDiff.playerHp;
   buildLevel3D(0);
   menuOverlay.classList.add('hidden');
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   gameState = 'playing';
-  canvas.requestPointerLock();
+  if (!('ontouchstart' in window)) {
+    canvas.requestPointerLock();
+  }
 });
 
 restartBtn.addEventListener('click', () => {
@@ -1288,17 +1714,18 @@ restartBtn.addEventListener('click', () => {
   } else {
     score = 0;
     currentEraIdx = 0;
-    player.hp = 100;
-    player.maxHp = 100;
+    player.hp = currentDiff.playerHp;
+    player.maxHp = currentDiff.playerHp;
   }
   buildLevel3D(currentEraIdx);
   endOverlay.classList.add('hidden');
   hud.classList.remove('hidden');
   gameState = 'playing';
-  canvas.requestPointerLock();
+  if (!('ontouchstart' in window)) {
+    canvas.requestPointerLock();
+  }
 });
 
-// === Collision Check for 3D Movement ===
 function canStandAt(nx, nz, footY) {
   const r = player.radius;
   for (const c of colliders) {
@@ -1311,7 +1738,6 @@ function canStandAt(nx, nz, footY) {
   return true;
 }
 
-// === Render Top-Down Minimap ===
 function renderMinimap3D() {
   const W = miniCanvas.width, H = miniCanvas.height;
   miniCtx.clearRect(0, 0, W, H);
@@ -1321,13 +1747,11 @@ function renderMinimap3D() {
   const toMapX = (wx) => ((wx + 42) / 84) * W;
   const toMapY = (wz) => ((wz + 42) / 84) * H;
 
-  // Huts
   miniCtx.fillStyle = '#d6c7b2';
   for (const h of huts) {
     miniCtx.fillRect(toMapX(h.cx - h.w / 2), toMapY(h.cz - h.d / 2), (h.w / 84) * W, (h.d / 84) * H);
   }
 
-  // Pickups & Barrels
   for (const p of pickups) {
     if (p.collected) continue;
     miniCtx.fillStyle = p.type === 'heart' ? '#f43f5e' : (p.type === 'clock' ? '#38bdf8' : '#facc15');
@@ -1336,7 +1760,6 @@ function renderMinimap3D() {
     miniCtx.fill();
   }
 
-  // Enemies
   miniCtx.fillStyle = '#ef4444';
   for (const e of enemies) {
     if (!e.alive) continue;
@@ -1345,7 +1768,6 @@ function renderMinimap3D() {
     miniCtx.fill();
   }
 
-  // Player & look direction
   const px = toMapX(player.x);
   const py = toMapY(player.z);
   miniCtx.fillStyle = '#22c55e';
@@ -1361,13 +1783,21 @@ function renderMinimap3D() {
   miniCtx.stroke();
 }
 
-// === Main 3D Simulation & Render Loop ===
 let lastTime = performance.now();
 
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  if (windmillBlades) {
+    windmillBlades.rotation.z += dt * 0.45;
+  }
+
+  for (const d of hutDoors) {
+    d.angle += (d.targetAngle - d.angle) * Math.min(1, dt * 8);
+    d.pivot.rotation.y = d.angle;
+  }
 
   if (gameState === 'playing') {
     if (player.attackCooldown > 0) player.attackCooldown = Math.max(0, player.attackCooldown - dt);
@@ -1385,12 +1815,11 @@ function animate(now) {
       }
     }
 
-    // Keyboard turning
     if (keys['ArrowLeft']) player.yaw += 2.2 * dt;
     if (keys['ArrowRight']) player.yaw -= 2.2 * dt;
 
-    // Movement vector
-    let forward = 0, strafe = 0;
+    let forward = joyVecY;
+    let strafe = joyVecX;
     if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
     if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
     if (keys['KeyA']) strafe -= 1;
@@ -1403,9 +1832,8 @@ function animate(now) {
       spd *= 2.2;
     }
 
-    if (len > 0) {
-      forward /= len;
-      strafe /= len;
+    if (len > 0.05) {
+      if (len > 1) { forward /= len; strafe /= len; }
       const sinY = Math.sin(player.yaw);
       const cosY = Math.cos(player.yaw);
       const vx = (-sinY * forward + cosY * strafe) * spd * dt;
@@ -1419,7 +1847,28 @@ function animate(now) {
       player.bobPhase = 0;
     }
 
-    // Trampoline high-bounce physics (5x higher!)
+    let promptText = '';
+    for (const d of hutDoors) {
+      if (Math.hypot(player.x - d.x, player.z - d.z) <= 2.55) {
+        promptText = d.open ? '[E] Зачинити двері хати' : '[E] Відчинити двері хати';
+        break;
+      }
+    }
+    if (!promptText && !player.onRoof) {
+      for (const h of huts) {
+        if (h.ladderPos && Math.hypot(player.x - h.ladderPos.x, player.z - h.ladderPos.z) <= 2.0) {
+          promptText = '[E] Вилізти драбиною на стріху хати';
+          break;
+        }
+      }
+    }
+    if (promptText) {
+      interactPromptEl.textContent = promptText;
+      interactPromptEl.classList.remove('hidden');
+    } else {
+      interactPromptEl.classList.add('hidden');
+    }
+
     for (const tr of trampolines) {
       if (Math.hypot(player.x - tr.x, player.z - tr.z) < 1.15 && player.y <= 1.8 && player.vy <= 0) {
         player.vy = 18.5;
@@ -1439,7 +1888,6 @@ function animate(now) {
       }
     }
 
-    // Update Camera Transform & First-Person Weapon Bob/Recoil
     camera.position.set(player.x, player.y + Math.sin(player.bobPhase) * 0.045, player.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = player.yaw;
@@ -1453,7 +1901,6 @@ function animate(now) {
     );
     viewmodelGroup.rotation.x = player.recoil * 0.24;
 
-    // Collect Pickups (Hearts, Ammo, Clocks)
     for (const p of pickups) {
       if (p.collected) continue;
       p.phase += dt * 3;
@@ -1486,11 +1933,9 @@ function animate(now) {
       }
     }
 
-    // Update Enemies (Billboard facing camera, 6-frame walking animation, line-of-sight AI)
     const timeScale = slowMoTimer > 0 ? 0.22 : 1.0;
     for (const e of enemies) {
       if (!e.alive) continue;
-      // Face camera horizontally
       e.mesh.lookAt(camera.position.x, e.mesh.position.y, camera.position.z);
 
       if (e.hitFlash > 0) {
@@ -1515,10 +1960,9 @@ function animate(now) {
           const step = e.speed * timeScale * dt;
           const nx = e.x + (dx / dist) * step;
           const nz = e.z + (dz / dist) * step;
-          // Simple hut avoidance
           let blocked = false;
           for (const c of colliders) {
-            if (nx + 0.5 > c.minX && nx - 0.5 < c.maxX && nz + 0.5 > c.minZ && nz - 0.5 < c.maxZ) {
+            if (c.height > 0.5 && nx + 0.45 > c.minX && nx - 0.45 < c.maxX && nz + 0.45 > c.minZ && nz - 0.45 < c.maxZ) {
               blocked = true; break;
             }
           }
@@ -1528,7 +1972,6 @@ function animate(now) {
             e.mesh.position.set(e.x, 1.12, e.z);
           }
 
-          // Advance 6-frame walking animation
           e.animTimer += dt * 10 * timeScale;
           const fIdx = Math.floor(e.animTimer) % e.animFrames.length;
           e.mesh.material.map = getSpriteTex(e.animFrames[fIdx]);
@@ -1548,7 +1991,6 @@ function animate(now) {
       }
     }
 
-    // Freed Cossack Allies AI
     for (const ally of tiedAllies) {
       ally.spriteMesh.lookAt(camera.position.x, ally.spriteMesh.position.y, camera.position.z);
       if (!ally.freed) continue;
@@ -1583,7 +2025,6 @@ function animate(now) {
       }
     }
 
-    // Update Blood, Gunsmoke, and Blinking Poop Eyes
     for (let i = bloodParticles.length - 1; i >= 0; i--) {
       const b = bloodParticles[i];
       b.life -= dt;
@@ -1640,7 +2081,6 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-// Initial background preview scene on start menu
 buildLevel3D(0);
 camera.position.set(0, 2.2, 16);
 camera.lookAt(0, 1.8, -8);

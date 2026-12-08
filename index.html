@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>КОЗАК STRIKE 3D — Січове Село (Three.js)</title>
+  <title>КОЗАК STRIKE 3D v2 — Українське Село (Three.js)</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 </head>
@@ -11,22 +11,23 @@
   <div id="game-wrapper">
     <canvas id="scene3d"></canvas>
 
-    <!-- Minimalist Reference-Style HUD -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hud-badge">⚔️ ЕПОХА: <span id="era-name">I. ЗАПОРІЗЬКА СІЧ</span></div>
+        <div class="hud-badge">⚔️ <span id="era-name">I. ЗАПОРІЗЬКА СІЧ</span></div>
+        <div class="hud-badge">🛡️ <span id="diff-badge">ВОЇН</span></div>
         <div class="hud-badge">🎯 ВОРОГИ: <span id="enemies-left">0</span></div>
-        <div class="hud-badge">🏆 РАХУНОК: <span id="score-val">0</span></div>
-        <canvas id="minimap" width="128" height="128"></canvas>
+        <div class="hud-badge">🏆 <span id="score-val">0</span></div>
+        <button id="fullscreen-btn" class="hud-btn" title="На весь екран">⛶ НА ВЕСЬ ЕКРАН</button>
+        <canvas id="minimap" width="124" height="124"></canvas>
       </div>
 
       <div id="crosshair">+</div>
       <div id="hitmarker" class="hidden">✕</div>
+      <div id="interact-prompt" class="hidden">Натисни [E]</div>
       <div id="banner-msg" class="hidden"></div>
       <div id="blood-flash"></div>
       <div id="damage-flash"></div>
 
-      <!-- Bottom-left Health & Stamina/Dash bars (like reference image) -->
       <div class="hud-bottom-left">
         <div class="stat-row">
           <span class="stat-icon">❤️</span>
@@ -40,7 +41,6 @@
         </div>
       </div>
 
-      <!-- Bottom-right Weapon & Ammo counter (like reference image) -->
       <div class="hud-bottom-right">
         <div id="weapon-title" class="weapon-label">КРЕМІННИЙ ПІСТОЛЬ</div>
         <div class="ammo-box">
@@ -48,45 +48,76 @@
           <span class="ammo-sep">/</span>
           <span id="ammo-max">10</span>
         </div>
-        <div class="weapon-hints">[1] Пістоль · [2] Шабля · [R] Перезарядка · [G] Ривок · [C] Клич</div>
+        <div class="weapon-hints">[1] Пістоль · [2] Шабля · [R] Перезарядка · [E] Двері/Драбина · [G] Ривок · [C] Клич</div>
       </div>
 
-      <!-- Touch controls for mobile / Android -->
+      <!-- Mobile Touch Controls with Center Analog Joystick inside D-Pad Crosshair -->
       <div id="mobile-controls">
-        <div id="touch-left">
-          <button class="m-btn" data-key="KeyW">▲</button>
-          <div class="m-row">
-            <button class="m-btn" data-key="KeyA">◀</button>
-            <button class="m-btn" data-key="KeyS">▼</button>
-            <button class="m-btn" data-key="KeyD">▶</button>
-          </div>
+        <div id="dpad-joystick-pad" class="dpad-pad" aria-label="Хрестовина та стік руху">
+          <div class="dpad-cross-v"></div>
+          <div class="dpad-cross-h"></div>
+          <span class="dpad-arrow up">▲</span>
+          <span class="dpad-arrow down">▼</span>
+          <span class="dpad-arrow left">◀</span>
+          <span class="dpad-arrow right">▶</span>
+          <div id="joystick-stick" class="joystick-knob"></div>
         </div>
+
         <div id="touch-right">
-          <button id="m-look-left" class="m-btn">↺</button>
-          <button id="m-look-right" class="m-btn">↻</button>
-          <button id="m-action" class="m-btn action">E</button>
+          <div class="m-col">
+            <div class="m-row">
+              <button id="m-look-left" class="m-btn">↺</button>
+              <button id="m-look-right" class="m-btn">↻</button>
+            </div>
+            <div class="m-row">
+              <button id="m-weapon" class="m-btn">⚔️</button>
+              <button id="m-reload" class="m-btn">R</button>
+              <button id="m-action" class="m-btn action">E</button>
+            </div>
+          </div>
           <button id="m-fire" class="m-btn fire">ВОГОНЬ</button>
         </div>
       </div>
     </div>
 
-    <!-- Start Menu -->
     <div id="menu-overlay" class="overlay">
       <div class="panel">
         <div class="flag-bar"></div>
         <h1>КОЗАК STRIKE 3D</h1>
-        <p class="subtitle">Справжній 3D-шутер від першої особи у стилі українського села в променях заходу сонця</p>
-        <div class="controls-box">
-          <p><strong>WASD</strong> — Рух по селу | <strong>Миша / ← →</strong> — Огляд (клацніть по екрану для захоплення миші)</p>
-          <p><strong>ЛКМ / Пробіл</strong> — Постріл / Удар шаблею | <strong>R</strong> — Перезарядка | <strong>1 / 2 / Q</strong> — Зброя</p>
-          <p><strong>E / F</strong> — Вилізти драбиною на стріху хати або злізти | <strong>G</strong> — Козацький ривок | <strong>C</strong> — Бойовий клич</p>
-          <p><strong>Батути</strong> підкидають високо в небо · <strong>Порохові бочки</strong> вибухають від пострілу · <strong>Часіки</strong> сповільнюють ворогів на 6с</p>
+        <p class="subtitle">Українське село на заході сонця — інтер'єри хат, двері, сліди від куль та три рівні гарту</p>
+
+        <div class="diff-section">
+          <div class="diff-title">ОБЕРИ РІВЕНЬ СКЛАДНОСТІ:</div>
+          <div class="diff-buttons">
+            <button type="button" class="diff-btn" data-diff="slabak">
+              <span class="diff-name">🥬 СЛАБАК</span>
+              <span class="diff-desc">150 HP · слабкі вороги · 14 набоїв</span>
+            </button>
+            <button type="button" class="diff-btn active" data-diff="voin">
+              <span class="diff-name">⚔️ ВОЇН</span>
+              <span class="diff-desc">100 HP · чесний козацький баланс</span>
+            </button>
+            <button type="button" class="diff-btn" data-diff="kharakternyk">
+              <span class="diff-name">🔱 ХАРАКТЕРНИК</span>
+              <span class="diff-desc">80 HP · швидкі люті вороги · хардкор</span>
+            </button>
+          </div>
         </div>
-        <button id="start-btn" class="primary-btn">ПОЧАТИ БІЙ У 3D</button>
+
+        <div class="controls-box">
+          <p><strong>WASD / Стік у хрестовині</strong> — Рух | <strong>Миша / Свайп / ← →</strong> — Огляд</p>
+          <p><strong>ЛКМ / Пробіл</strong> — Постріл (залишає сліди від куль на стінах, хатах і предметах!)</p>
+          <p><strong>E / F</strong> — Відчинити/зачинити двері хати (всередині піч, стіл, лави, рушник та припаси!) або вилізти драбиною на стріху</p>
+          <p><strong>1 / 2 / Q</strong> — Пістоль / Шабля | <strong>R</strong> — Перезарядка | <strong>G</strong> — Ривок | <strong>C</strong> — Бойовий клич</p>
+        </div>
+
+        <div class="menu-actions">
+          <button id="menu-fullscreen-btn" type="button" class="secondary-btn">⛶ НА ВЕСЬ ЕКРАН</button>
+          <button id="start-btn" type="button" class="primary-btn">ПОЧАТИ БІЙ У 3D</button>
+        </div>
       </div>
     </div>
 
-    <!-- Victory / Game Over Screen -->
     <div id="end-overlay" class="overlay hidden">
       <div class="panel">
         <div class="flag-bar"></div>
