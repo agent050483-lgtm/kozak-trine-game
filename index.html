@@ -3,150 +3,101 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KOZAK STRIKE: Крізь Епохи</title>
+  <title>КОЗАК STRIKE 3D — Січове Село (Three.js)</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
-  <div id="game-container">
-    <canvas id="gameCanvas" width="960" height="600"></canvas>
+  <div id="game-wrapper">
+    <canvas id="scene3d"></canvas>
 
-    <!-- Fullscreen toggle button (always accessible on desktop & Android) -->
-    <button id="fullscreen-btn" class="fullscreen-btn" type="button" title="На весь екран" aria-label="На весь екран">⛶</button>
-
-    <!-- HUD -->
+    <!-- Minimalist Reference-Style HUD -->
     <div id="hud" class="hidden">
       <div class="hud-top">
-        <div class="hud-box">
-          <span class="label">ЕПОХА</span>
-          <span id="era-display" class="value">I. МИНУЛЕ: СІЧ</span>
-        </div>
-        <div class="hud-box">
-          <span class="label">ВОРОГИ</span>
-          <span id="enemies-display" class="value">0 / 0</span>
-        </div>
-        <div class="hud-box">
-          <span class="label">РАХУНОК</span>
-          <span id="score-display" class="value">0</span>
-        </div>
+        <div class="hud-badge">⚔️ ЕПОХА: <span id="era-name">I. ЗАПОРІЗЬКА СІЧ</span></div>
+        <div class="hud-badge">🎯 ВОРОГИ: <span id="enemies-left">0</span></div>
+        <div class="hud-badge">🏆 РАХУНОК: <span id="score-val">0</span></div>
+        <canvas id="minimap" width="128" height="128"></canvas>
       </div>
 
-      <!-- Crosshair -->
-      <div id="crosshair">
-        <div class="ch-line top"></div>
-        <div class="ch-line bottom"></div>
-        <div class="ch-line left"></div>
-        <div class="ch-line right"></div>
-        <div class="ch-dot"></div>
-      </div>
-
-      
-      <!-- Era / Trampoline / Pickup Banner -->
-      <div id="era-banner" class="era-banner hidden"></div>
-
-      <!-- Hitmarker -->
+      <div id="crosshair">+</div>
       <div id="hitmarker" class="hidden">✕</div>
-
-      <!-- Damage flash -->
-      <div id="blood-screen-flash"></div>
+      <div id="banner-msg" class="hidden"></div>
+      <div id="blood-flash"></div>
       <div id="damage-flash"></div>
 
-      
-      <div id="jump-indicator" class="jump-indicator hidden">ВИСОТА: 0.0м</div>
-
-      <!-- Minimap -->
-      <canvas id="minimap" width="150" height="150"></canvas>
-
-      <div class="hud-bottom">
-        <div class="hud-box health-box">
-          <span class="label">ЗДОРОВ'Я КОЗАКА</span>
-          <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
-          <span id="hp-text" class="value">100</span>
+      <!-- Bottom-left Health & Stamina/Dash bars (like reference image) -->
+      <div class="hud-bottom-left">
+        <div class="stat-row">
+          <span class="stat-icon">❤️</span>
+          <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
+          <span id="hp-num" class="stat-num">100</span>
         </div>
-
-        <div class="hud-box weapon-box">
-          <span class="label">ЗБРОЯ [1 / 2 або Q]</span>
-          <span id="weapon-name" class="value">ПІСТОЛЬ</span>
-          <span id="ammo-display" class="ammo">7 / 7</span>
+        <div class="stat-row">
+          <span class="stat-icon">⚡</span>
+          <div class="bar-track"><div id="dash-fill" class="bar-fill dash"></div></div>
+          <span id="dash-status" class="stat-num">ГОТОВО</span>
         </div>
       </div>
 
-      <!-- Android / Touch Controls -->
-      <div id="touch-controls" class="touch-controls" aria-label="Сенсорне керування">
-        <div id="dpad-stick-zone" class="dpad-cluster">
-          <div id="stick-base" class="stick-base" aria-hidden="true">
-            <div id="stick-knob" class="stick-knob"></div>
-          </div>
-          <button id="btn-up" class="touch-btn dpad-btn up" type="button" aria-label="Вперед">▲</button>
-          <button id="btn-left" class="touch-btn dpad-btn left" type="button" aria-label="Вліво">◀</button>
-          <button id="btn-right" class="touch-btn dpad-btn right" type="button" aria-label="Вправо">▶</button>
-          <button id="btn-down" class="touch-btn dpad-btn down" type="button" aria-label="Назад">▼</button>
+      <!-- Bottom-right Weapon & Ammo counter (like reference image) -->
+      <div class="hud-bottom-right">
+        <div id="weapon-title" class="weapon-label">КРЕМІННИЙ ПІСТОЛЬ</div>
+        <div class="ammo-box">
+          <span id="ammo-cur">10</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammo-max">10</span>
         </div>
-
-        <div class="action-cluster">
-          <div class="utility-row">
-            <button id="btn-turn-left" class="touch-btn util-btn" type="button" aria-label="Поворот вліво">↺</button>
-            <button id="btn-turn-right" class="touch-btn util-btn" type="button" aria-label="Поворот вправо">↻</button>
-            <button id="btn-door" class="touch-btn util-btn" type="button" aria-label="Двері хати">🚪</button>
-            <button id="btn-reload" class="touch-btn util-btn" type="button" aria-label="Перезарядка">R</button>
-            <button id="btn-swap" class="touch-btn util-btn" type="button" aria-label="Зміна зброї">Q</button>
-          </div>
-          <button id="btn-fire" class="touch-btn fire-btn" type="button" aria-label="Вогонь">ВОГОНЬ</button>
-        </div>
+        <div class="weapon-hints">[1] Пістоль · [2] Шабля · [R] Перезарядка · [G] Ривок · [C] Клич</div>
       </div>
-    </div>
-    <!-- Main Menu -->
-    <div id="menu-screen" class="overlay patriotic-overlay">
-      <div class="panel patriotic-panel">
-        <div class="ua-flag-ribbon" aria-hidden="true">
-          <span class="ua-blue"></span>
-          <span class="ua-yellow"></span>
-        </div>
-        <div class="trident">🔱</div>
-        <div class="patriotic-kicker">СЛАВА УКРАЇНІ • ГЕРОЯМ СЛАВА</div>
-        <h1>KOZAK STRIKE</h1>
-        <p class="subtitle">ВІЛЬНА ЗЕМЛЯ КРІЗЬ ЕПОХИ • ВИБІР ХАТ-ЛАБІРИНТІВ ТА РІВНІВ</p>
 
-        <div class="level-selector">
-          <span class="selector-label">ОБИРАЙ ЕПОХУ / РІВЕНЬ:</span>
-          <div class="era-list" id="era-select-list">
-            <button class="era-card selected" data-era="0" type="button">
-              <strong>I. МИНУЛЕ: ХАТИ-ЛАБІРИНТ</strong>
-              Солом’яні стріхи, вікна зі склом та двері у хати
-            </button>
-            <button class="era-card" data-era="1" type="button">
-              <strong>I-Б. КОЗАЦЬКЕ СЕЛО</strong>
-              Українське село
-            </button>
-            <button class="era-card" data-era="2" type="button">
-              <strong>II. СЬОГОДЕННЯ</strong>
-              Фортеця
-            </button>
-            <button class="era-card" data-era="3" type="button">
-              <strong>III. МАЙБУТНЄ</strong>
-              Кібер-Київ 2099
-            </button>
+      <!-- Touch controls for mobile / Android -->
+      <div id="mobile-controls">
+        <div id="touch-left">
+          <button class="m-btn" data-key="KeyW">▲</button>
+          <div class="m-row">
+            <button class="m-btn" data-key="KeyA">◀</button>
+            <button class="m-btn" data-key="KeyS">▼</button>
+            <button class="m-btn" data-key="KeyD">▶</button>
           </div>
         </div>
-
-        <div class="controls-info patriotic-box">
-          <p><strong>ПК:</strong> WASD — Рух | Миша / ← → — Огляд (примагнічування до цілі) | <strong>E / F</strong> — Двері хати або вилізти драбиною на дах | <strong>G</strong> — Козацький адреналін-ривок | <strong>C</strong> — Козацький бойовий клич (відкидає й оглушує ворогів) | ЛКМ / Пробіл — Постріл / Шабля | R — Перезарядка | 1/2/3/Q — Зброя</p>
-          <p><strong>Android:</strong> Круговий стік / кнопки руху зліва, <strong>ДВЕРІ/ДРАБИНА</strong>, поворот і <strong>ВОГОНЬ</strong> справа, перезарядка, зміна зброї та ⛶ на весь екран</p>
+        <div id="touch-right">
+          <button id="m-look-left" class="m-btn">↺</button>
+          <button id="m-look-right" class="m-btn">↻</button>
+          <button id="m-action" class="m-btn action">E</button>
+          <button id="m-fire" class="m-btn fire">ВОГОНЬ</button>
         </div>
-        <button id="start-btn" class="btn-primary patriotic-cta" type="button">🔱 У БІЙ ЗА ВОЛЮ УКРАЇНИ!</button>
       </div>
     </div>
 
-<!-- Transition / Victory / Game Over Screen -->
-    <div id="status-screen" class="overlay hidden">
+    <!-- Start Menu -->
+    <div id="menu-overlay" class="overlay">
       <div class="panel">
-        <h2 id="status-title">ЕПОХУ ЗАЧИЩЕНО!</h2>
-        <p id="status-desc">Перехід у наступний вимір часу...</p>
-        <p id="status-score" class="score-final"></p>
-        <button id="next-btn" class="btn-primary" type="button">ДАЛІ</button>
+        <div class="flag-bar"></div>
+        <h1>КОЗАК STRIKE 3D</h1>
+        <p class="subtitle">Справжній 3D-шутер від першої особи у стилі українського села в променях заходу сонця</p>
+        <div class="controls-box">
+          <p><strong>WASD</strong> — Рух по селу | <strong>Миша / ← →</strong> — Огляд (клацніть по екрану для захоплення миші)</p>
+          <p><strong>ЛКМ / Пробіл</strong> — Постріл / Удар шаблею | <strong>R</strong> — Перезарядка | <strong>1 / 2 / Q</strong> — Зброя</p>
+          <p><strong>E / F</strong> — Вилізти драбиною на стріху хати або злізти | <strong>G</strong> — Козацький ривок | <strong>C</strong> — Бойовий клич</p>
+          <p><strong>Батути</strong> підкидають високо в небо · <strong>Порохові бочки</strong> вибухають від пострілу · <strong>Часіки</strong> сповільнюють ворогів на 6с</p>
+        </div>
+        <button id="start-btn" class="primary-btn">ПОЧАТИ БІЙ У 3D</button>
+      </div>
+    </div>
+
+    <!-- Victory / Game Over Screen -->
+    <div id="end-overlay" class="overlay hidden">
+      <div class="panel">
+        <div class="flag-bar"></div>
+        <h2 id="end-title">ПЕРЕМОГА!</h2>
+        <p id="end-desc">Село зачищено від окупантів!</p>
+        <p id="end-score" class="score-big">Рахунок: 0</p>
+        <button id="restart-btn" class="primary-btn">ДАЛІ / ГРАТИ ЗНОВУ</button>
       </div>
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game3d.js"></script>
 </body>
 </html>
