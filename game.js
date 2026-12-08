@@ -4209,95 +4209,37 @@ update = function(dt) {
 // щоб нічого не просвічувалось крізь стіни
 const _origHasWallBetweenV14 = hasWallBetween;
 
+const V16_ANIM_SPRITES = ['sprite_pig_run_0.png', 'sprite_pig_run_1.png', 'sprite_pig_run_2.png', 'sprite_pig_run_3.png', 'sprite_pig_run_4.png', 'sprite_pig_run_5.png', 'sprite_raider_gun_run_0.png', 'sprite_raider_gun_run_1.png', 'sprite_raider_gun_run_2.png', 'sprite_raider_gun_run_3.png', 'sprite_raider_gun_run_4.png', 'sprite_raider_gun_run_5.png', 'sprite_ghoul_run_0.png', 'sprite_ghoul_run_1.png', 'sprite_ghoul_run_2.png', 'sprite_ghoul_run_3.png', 'sprite_ghoul_run_4.png', 'sprite_ghoul_run_5.png'];
+for (const fn of V16_ANIM_SPRITES) {
+  if (!assets[fn]) {
+    const img = new Image();
+    img.src = fn;
+    assets[fn] = img;
+  }
+}
 
 // ============================================================================
-// KOZAK STRIKE v15 UPGRADE:
-// 1. Суворий захист від "просвічування" крізь стіни для ВСІХ 3D-об'єктів
-//    (драбини, часіки, прив'язані/звільнені козаки, бочки з порохом, декор)
-// 2. Безпечний спавн: гравець спавниться ТІЛЬКИ у відкритій зоні (де поруч
-//    є вільний вихід, щоб ніколи не застрягти в кімнаті чи за драбиною)
-// 3. Драбини причеплені безпосередньо до стін хат і не блокують прохід;
-//    вилізати на кришу можна кнопкою E/F або підійшовши впритул до драбини
-// 4. Візуал 1-ї епохи: земля і трава по підлозі + кущі та польові квіти по
-//    дворах + українські хати з вікнами та солом'яними стріхами
+// KOZAK STRIKE v16 UPGRADE:
+// - Прибрано траву, кущі та квіти, додані в v15
+// - Додано нових ворогів з 6-кадровою анімацією ходьби (свино-окупант у береті,
+//   рейдер з автоматом та мутант-упир), вирізаних з зеленого фону у 6 кадрів
 // ============================================================================
 
-function isSafeOpenSpawn(map, gx, gy) {
-  if (!map[gy] || map[gy][gx] !== 0) return false;
-  let openDirs = 0;
-  if (map[gy - 1]?.[gx] === 0) openDirs++;
-  if (map[gy + 1]?.[gx] === 0) openDirs++;
-  if (map[gy]?.[gx - 1] === 0) openDirs++;
-  if (map[gy]?.[gx + 1] === 0) openDirs++;
-  return openDirs >= 3;
-}
-
-function placeLaddersOnHuts(map) {
-  const ladders = [];
-  for (let y = 2; y < map.length - 2; y++) {
-    for (let x = 2; x < map[0].length - 2; x++) {
-      if (map[y][x] === 0) {
-        const touchesHutWall =
-          map[y - 1][x] === 1 || map[y + 1][x] === 1 ||
-          map[y][x - 1] === 1 || map[y][x + 1] === 1;
-        const nearDoor =
-          map[y - 1][x] === 4 || map[y + 1][x] === 4 ||
-          map[y][x - 1] === 4 || map[y][x + 1] === 4;
-        if (touchesHutWall && !nearDoor && isSafeOpenSpawn(map, x, y)) {
-          ladders.push({
-            x: x + 0.5,
-            y: y + 0.5,
-            roofHeight: 1.65,
-            label: 'ДРАБИНА НА КРИШУ ХАТИ'
-          });
-        }
-      }
-    }
-  }
-  const picked = [];
-  if (ladders.length > 0) {
-    const step = Math.max(1, Math.floor(ladders.length / 6));
-    for (let i = 0; i < ladders.length && picked.length < 6; i += step) {
-      picked.push(ladders[i]);
-    }
-  }
-  return picked;
-}
-
-let era1Flora = [];
-
-function buildEra1Flora(map) {
-  const flora = [];
-  const flowerColors = ['#facc15', '#f43f5e', '#38bdf8', '#fb923c', '#e879f9'];
-  for (let y = 2; y < map.length - 2; y++) {
-    for (let x = 2; x < map[0].length - 2; x++) {
-      if (map[y][x] === 0 && isSafeOpenSpawn(map, x, y)) {
-        const hash = (x * 37 + y * 91) % 29;
-        if (hash === 0) {
-          flora.push({ kind: 'bush', x: x + 0.5, y: y + 0.5, color: '#2f6f24' });
-        } else if (hash === 7 || hash === 14) {
-          flora.push({
-            kind: 'flowers',
-            x: x + 0.5,
-            y: y + 0.5,
-            color: flowerColors[(x + y) % flowerColors.length]
-          });
-        }
-      }
-    }
-  }
-  return flora;
-}
-
-const _origLoadEraV15 = loadEra;
+const _origLoadEraV16 = loadEra;
 loadEra = function(idx) {
-  _origLoadEraV15(idx);
+  _origLoadEraV16(idx);
 
+  // Безпечний спавн у відкритій зоні (без застрягання у кімнаті)
   const safeSpawns = [];
   for (let y = 2; y < currentMap.length - 2; y++) {
     for (let x = 2; x < currentMap[0].length - 2; x++) {
-      if (isSafeOpenSpawn(currentMap, x, y)) {
-        safeSpawns.push({ x: x + 0.5, y: y + 0.5 });
+      if (currentMap[y][x] === 0) {
+        let openDirs = 0;
+        if (currentMap[y - 1]?.[x] === 0) openDirs++;
+        if (currentMap[y + 1]?.[x] === 0) openDirs++;
+        if (currentMap[y]?.[x - 1] === 0) openDirs++;
+        if (currentMap[y]?.[x + 1] === 0) openDirs++;
+        if (openDirs >= 3) safeSpawns.push({ x: x + 0.5, y: y + 0.5 });
       }
     }
   }
@@ -4308,109 +4250,48 @@ loadEra = function(idx) {
     player.dir = Math.random() * Math.PI * 2;
   }
 
-  levelLadders = placeLaddersOnHuts(currentMap);
-  era1Flora = idx === 0 ? buildEra1Flora(currentMap) : [];
-};
+  // Додаємо ворогів з плавною 6-кадровою анімацією ходьби
+  const extraAnimatedEnemies = [
+    {
+      x: 9.5, y: 11.5, hp: 95, speed: 1.85, damage: 7,
+      sprite: "sprite_pig_run_0.png",
+      animFrames: ["sprite_pig_run_0.png","sprite_pig_run_1.png","sprite_pig_run_2.png","sprite_pig_run_3.png","sprite_pig_run_4.png","sprite_pig_run_5.png"],
+      animFps: 11
+    },
+    {
+      x: 15.5, y: 11.5, hp: 90, speed: 1.75, damage: 7,
+      sprite: "sprite_raider_gun_run_0.png",
+      animFrames: ["sprite_raider_gun_run_0.png","sprite_raider_gun_run_1.png","sprite_raider_gun_run_2.png","sprite_raider_gun_run_3.png","sprite_raider_gun_run_4.png","sprite_raider_gun_run_5.png"],
+      animFps: 10
+    },
+    {
+      x: 12.5, y: 18.5, hp: 85, speed: 1.9, damage: 6,
+      sprite: "sprite_ghoul_run_0.png",
+      animFrames: ["sprite_ghoul_run_0.png","sprite_ghoul_run_1.png","sprite_ghoul_run_2.png","sprite_ghoul_run_3.png","sprite_ghoul_run_4.png","sprite_ghoul_run_5.png"],
+      animFps: 11
+    },
+    {
+      x: 21.5, y: 13.5, hp: 100, speed: 1.8, damage: 8,
+      sprite: "sprite_pig_run_0.png",
+      animFrames: ["sprite_pig_run_0.png","sprite_pig_run_1.png","sprite_pig_run_2.png","sprite_pig_run_3.png","sprite_pig_run_4.png","sprite_pig_run_5.png"],
+      animFps: 11
+    }
+  ];
 
-const _origUpdateV15 = update;
-update = function(dt) {
-  const prevX = player.x;
-  const prevY = player.y;
-
-  _origUpdateV15(dt);
-
-  if (gameState !== 'playing') return;
-
-  const curTile = currentMap[Math.floor(player.y)]?.[Math.floor(player.x)];
-  if (curTile !== 0 && curTile !== 5) {
-    player.x = prevX;
-    player.y = prevY;
-  }
-};
-
-const _origRenderV15 = render;
-render = function() {
-  _origRenderV15();
-
-  const W = canvas.width;
-  const H = canvas.height;
-  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
-  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
-
-  if (currentEraIdx === 0 && horizonY < H) {
-    ctx.save();
-    const gGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-    gGrad.addColorStop(0, 'rgba(92, 64, 34, 0.35)');
-    gGrad.addColorStop(0.45, 'rgba(63, 110, 38, 0.28)');
-    gGrad.addColorStop(1, 'rgba(42, 82, 24, 0.42)');
-    ctx.fillStyle = gGrad;
-    ctx.fillRect(0, horizonY, W, H - horizonY);
-    ctx.restore();
-  }
-
-  const worldProps = [];
-  if (currentEraIdx === 0) {
-    for (const f of era1Flora) {
-      worldProps.push({ kind: f.kind, obj: f, dist: Math.hypot(f.x - player.x, f.y - player.y) });
+  for (const template of extraAnimatedEnemies) {
+    const gx = Math.floor(template.x);
+    const gy = Math.floor(template.y);
+    if (currentMap[gy]?.[gx] === 0 && Math.hypot(template.x - player.x, template.y - player.y) > 3.0) {
+      enemies.push({
+        ...template,
+        alive: true,
+        hitFlash: 0,
+        stunTimer: 0,
+        attackTimer: 0.8 + Math.random() * 0.8,
+        animTimer: Math.random() * 6,
+        animFrameIdx: 0
+      });
     }
   }
-  for (const lad of levelLadders) {
-    worldProps.push({ kind: 'ladder', obj: lad, dist: Math.hypot(lad.x - player.x, lad.y - player.y) });
-  }
-  worldProps.sort((a, b) => b.dist - a.dist);
-
-  for (const item of worldProps) {
-    const obj = item.obj;
-    if (hasWallBetween(player.x, player.y, obj.x, obj.y)) continue;
-
-    const dx = obj.x - player.x;
-    const dy = obj.y - player.y;
-    let ang = Math.atan2(dy, dx) - player.dir;
-    while (ang > Math.PI) ang -= Math.PI * 2;
-    while (ang < -Math.PI) ang += Math.PI * 2;
-    if (Math.abs(ang) >= player.fov * 0.78) continue;
-
-    const perpDist = Math.max(0.3, item.dist * Math.cos(ang));
-    const screenX = (0.5 + ang / player.fov) * W;
-    const bottomY = horizonY + (H / perpDist) * 0.5;
-
-    ctx.save();
-    if (item.kind === 'bush') {
-      const r = Math.min(H * 0.28, (H / perpDist) * 0.22);
-      ctx.fillStyle = '#2d6a1e';
-      ctx.beginPath();
-      ctx.arc(screenX - r * 0.45, bottomY - r * 0.55, r * 0.75, 0, Math.PI * 2);
-      ctx.arc(screenX + r * 0.45, bottomY - r * 0.55, r * 0.75, 0, Math.PI * 2);
-      ctx.arc(screenX, bottomY - r * 0.85, r * 0.88, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (item.kind === 'flowers') {
-      const sz = Math.min(H * 0.16, (H / perpDist) * 0.12);
-      ctx.fillStyle = '#3f8f29';
-      ctx.fillRect(screenX - sz * 0.4, bottomY - sz * 0.5, sz * 0.8, sz * 0.5);
-      ctx.fillStyle = obj.color || '#facc15';
-      for (let k = -1; k <= 1; k++) {
-        ctx.beginPath();
-        ctx.arc(screenX + k * sz * 0.26, bottomY - sz * (0.55 + (k === 0 ? 0.22 : 0.05)), Math.max(2, sz * 0.16), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (item.kind === 'ladder') {
-      const ladH = Math.min(H * 0.88, (H / perpDist) * 0.76);
-      const ladW = Math.max(8, ladH * 0.24);
-      const topY = bottomY - ladH;
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = Math.max(2, ladW * 0.14);
-      ctx.beginPath();
-      ctx.moveTo(screenX - ladW * 0.45, bottomY);
-      ctx.lineTo(screenX - ladW * 0.45, topY);
-      ctx.moveTo(screenX + ladW * 0.45, bottomY);
-      ctx.lineTo(screenX + ladW * 0.45, topY);
-      for (let r = 1; r < 6; r++) {
-        const ry = topY + (ladH / 6) * r;
-        ctx.moveTo(screenX - ladW * 0.45, ry);
-        ctx.lineTo(screenX + ladW * 0.45, ry);
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+  updateHUD();
 };
