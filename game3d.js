@@ -680,6 +680,45 @@ const texRichThatch = makeThatchRoofTexture();
 const texStonePlinth = makeStonePlinthTexture();
 const texBrickChimney = makeBrickChimneyTexture();
 
+
+const gltfLoader = (typeof THREE.GLTFLoader !== 'undefined') ? new THREE.GLTFLoader() : null;
+const glbModelCache = {};
+
+function attachGlbInteriorModel(parentGroup, glbFile, posX, posY, posZ, rotY = 0, scaleVal = 1.0) {
+  if (!gltfLoader) return;
+  const applyClone = (rootGltfScene) => {
+    const inst = rootGltfScene.clone(true);
+    inst.position.set(posX, posY, posZ);
+    inst.rotation.y = rotY;
+    inst.scale.setScalar(scaleVal);
+    inst.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        registerSolidTarget(obj);
+      }
+    });
+    parentGroup.add(inst);
+  };
+
+  if (glbModelCache[glbFile]) {
+    applyClone(glbModelCache[glbFile]);
+    return;
+  }
+
+  gltfLoader.load(
+    glbFile,
+    (gltf) => {
+      glbModelCache[glbFile] = gltf.scene;
+      applyClone(gltf.scene);
+    },
+    undefined,
+    () => {
+      // Fallback silently if offline/file missing
+    }
+  );
+}
+
 function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, styleIdx = 0) {
   const hutGroup = new THREE.Group();
   const wallH = 3.1;
@@ -1207,6 +1246,13 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
     }
     ladderPos = { x: lx - 0.45, z: lz, roofY: wallH + 0.45, cx, cz, w, d };
   }
+
+
+  // Attach real .glb 3D interior models (stove, chest, table + bench, embroidered rushnyky + kilim)
+  attachGlbInteriorModel(hutGroup, 'model_stove.glb', stoveX, 0.08, stoveZ, 0, 1.0);
+  attachGlbInteriorModel(hutGroup, 'model_chest.glb', chestX, 0.08, chestZ, Math.PI / 2, 1.0);
+  attachGlbInteriorModel(hutGroup, 'model_table_set.glb', tableX, 0.08, tableZ, 0, 1.0);
+  attachGlbInteriorModel(hutGroup, 'model_rushnyky_kilim.glb', cx, 0.08, cz - d * 0.15, 0, 1.0);
 
   worldGroup.add(hutGroup);
   huts.push({ cx, cz, w, d, wallH, roofH, ladderPos });
