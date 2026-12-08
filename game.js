@@ -1044,7 +1044,8 @@ function render() {
       const spriteTop = (H - spriteH) / 2 + (H / perpDist) * 0.06;
 
       const centerStrip = Math.floor(screenX / stripWidth);
-      if (centerStrip >= 0 && centerStrip < numRays && perpDist < zBuffer[centerStrip]) {
+      const occludedByWall = hasWallBetween(player.x, player.y, e.x, e.y);
+      if (!occludedByWall && centerStrip >= 0 && centerStrip < numRays && perpDist < zBuffer[centerStrip]) {
         drawEnemySprite(ctx, screenX, spriteTop, spriteW, spriteH, e);
       }
     }
@@ -1925,7 +1926,7 @@ update = function(dt) {
     }
     const dTramp = Math.hypot(player.x - tramp.x, player.y - tramp.y);
     if (dTramp < 0.72 && player.z <= 0.05 && player.trampolineCooldown <= 0) {
-      player.vz = 7.4; // launch upward
+      player.vz = 16.6; // ~5x higher launch upward!
       player.z = Math.max(player.z, 0.08);
       player.trampolineCooldown = 0.65;
       tramp.bounceAnim = 1.0;
@@ -2184,7 +2185,7 @@ render = function() {
   const W = canvas.width;
   const H = canvas.height;
   // When jumping on a trampoline, horizon moves UP on screen so player looks down slightly over the arena
-  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
   const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
 
   // Sky gradient
@@ -2345,6 +2346,7 @@ render = function() {
       const screenX = (0.5 + spriteAngle / player.fov) * W;
       const centerStrip = Math.floor(screenX / stripWidth);
       if (centerStrip < 0 || centerStrip >= numRays || perpDist >= zBuffer[centerStrip]) continue;
+      if (hasWallBetween(player.x, player.y, obj.x, obj.y)) continue;
 
       if (item.kind === 'trampoline') {
         const sz = Math.min(H * 0.75, (H / perpDist) * 0.58);
@@ -2719,7 +2721,7 @@ render = function() {
   const era = ERAS[0];
   const W = canvas.width;
   const H = canvas.height;
-  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
   const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
 
   // Sky gradient
@@ -2865,6 +2867,7 @@ render = function() {
       const screenX = (0.5 + spriteAngle / player.fov) * W;
       const centerStrip = Math.floor(screenX / stripWidth);
       if (centerStrip < 0 || centerStrip >= numRays || perpDist >= zBuffer[centerStrip]) continue;
+      if (hasWallBetween(player.x, player.y, obj.x, obj.y)) continue;
 
       if (item.kind === 'trampoline') {
         const sz = Math.min(H * 0.75, (H / perpDist) * 0.58);
@@ -3256,7 +3259,7 @@ render = function() {
   const era = ERAS[currentEraIdx] || ERAS[0];
   const W = canvas.width;
   const H = canvas.height;
-  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
   const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
 
   // Draw 3D ladders & blood splashes in screen space
@@ -3595,7 +3598,7 @@ render = function() {
 
   const W = canvas.width;
   const H = canvas.height;
-  const elevOffset = Math.min(H * 0.28, (player.z || 0) * 42);
+  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
   const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
 
   if (slowMoTimer > 0) {
@@ -3710,3 +3713,498 @@ render = function() {
     miniCtx.fillRect(b.x * cellW - 2, b.y * cellH - 2, 4, 4);
   }
 };
+
+
+// ============================================================================
+// KOZAK STRIKE v13 UPGRADE:
+// 1. Ще більші рівні (31x31) з додатковими дворами, хатами, возами, тинами та ворогами
+// 2. Ще менший урон герою від ворогів (~0.72x від попереднього) для комфортного бою
+// 3. Атмосфера як на референсі: золотий захід сонця, дим над стріхами, літаючі іскри/жаринки,
+//    сільські вози, копіці сіна, бочки, дрова та дим після пострілу кремінного пістоля
+// 4. Анімація какашок, ніби моргають (періодичне кліпання повіками + легке погойдування)
+// 5. Нова цікава механіка: "Козацький бойовий клич" (клавіша C) — золота ударна хвиля
+//    відкидає ворогів навколо козака та оглушує їх на 2.5 секунди
+// ============================================================================
+
+function expandMapTo31(baseMap, outerWall = 1, gateVal = 3) {
+  const N = 31;
+  const grid = Array.from({ length: N }, (_, y) =>
+    Array.from({ length: N }, (_, x) => {
+      if (y === 0 || y === N - 1 || x === 0 || x === N - 1) {
+        if ((y === 0 || y === N - 1) && (x === 15 || x === 16)) return gateVal;
+        return outerWall;
+      }
+      return 0;
+    })
+  );
+
+  // Copy existing 25x25 interior
+  for (let y = 1; y < Math.min(baseMap.length - 1, N - 1); y++) {
+    for (let x = 1; x < Math.min(baseMap[0].length - 1, N - 1); x++) {
+      grid[y][x] = baseMap[y][x];
+    }
+  }
+
+  // Add eastern village street & two more Ukrainian huts on cols 24..29
+  // North-East Hut (rows 3..7, cols 24..28)
+  for (let y = 3; y <= 7; y++) {
+    for (let x = 24; x <= 28; x++) {
+      const border = (y === 3 || y === 7 || x === 24 || x === 28);
+      if (!border) grid[y][x] = 0;
+      else if (x === 24 && y === 5) grid[y][x] = 4; // door facing village street
+      else if ((y === 3 || y === 7) && x === 26) grid[y][x] = 2; // window
+      else grid[y][x] = 1;
+    }
+  }
+
+  // South-East Hut (rows 22..27, cols 24..28)
+  for (let y = 22; y <= 27; y++) {
+    for (let x = 24; x <= 28; x++) {
+      const border = (y === 22 || y === 27 || x === 24 || x === 28);
+      if (!border) grid[y][x] = 0;
+      else if (x === 24 && y === 24) grid[y][x] = 4; // door
+      else if ((y === 22 || y === 27) && x === 26) grid[y][x] = 2; // window
+      else grid[y][x] = 1;
+    }
+  }
+
+  // South-West Hut (rows 24..28, cols 4..9)
+  for (let y = 24; y <= 28; y++) {
+    for (let x = 4; x <= 9; x++) {
+      const border = (y === 24 || y === 28 || x === 4 || x === 9);
+      if (!border) grid[y][x] = 0;
+      else if (y === 24 && x === 6) grid[y][x] = 4; // door
+      else if (y === 24 && x === 8) grid[y][x] = 2; // window
+      else grid[y][x] = 1;
+    }
+  }
+
+  return grid;
+}
+
+// Upgrade all 4 ERAS to 31x31 larger maps + golden-hour reference palette + extra enemies
+for (let idx = 0; idx < ERAS.length; idx++) {
+  const era = ERAS[idx];
+  const outerW = idx === 1 ? 2 : 1;
+  era.map = expandMapTo31(era.map, outerW, 3);
+
+  if (idx === 0 || idx === 1) {
+    // Golden-hour sunset sky & warm dusty village road matching the reference image
+    era.skyTop = "#2c3e50";
+    era.skyBottom = "#f59e0b";
+    era.floorTop = "#78552b";
+    era.floorBottom = "#452c14";
+  }
+
+  era.enemies.push(
+    { x: 26.0, y: 5.0, hp: 80 + idx * 15, speed: 1.5, damage: 8, sprite: "sprite_mutant_rifle.png" },
+    { x: 26.0, y: 24.5, hp: 90 + idx * 15, speed: 1.5, damage: 9, sprite: "sprite_mutant_mg.png" },
+    { x: 6.5, y: 26.0, hp: 85 + idx * 15, speed: 1.5, damage: 9, sprite: "sprite_mutant_shield.png" },
+    { x: 22.5, y: 14.5, hp: 135 + idx * 20, speed: 1.8, damage: 11, sprite: "sprite_enemy_putin.png", animFrames: ["sprite_putin_run_0.png", "sprite_putin_run_1.png", "sprite_putin_run_2.png", "sprite_putin_run_3.png", "sprite_putin_run_4.png", "sprite_putin_run_5.png"], animFps: 10 }
+  );
+}
+
+// Add pickups & ladders in the newly expanded 31x31 sectors
+for (let idx = 0; idx < ERA_LEVEL_EXTRAS.length; idx++) {
+  const ex = ERA_LEVEL_EXTRAS[idx];
+  ex.pickups.push(
+    { type: 'heart', x: 26.0, y: 4.5, healPct: 0.5, label: '+50% ЖИТТЯ В ХАТІ (СЕРДЕЧКО)' },
+    { type: 'weapon', slot: 'special', x: 26.0, y: 25.5, label: 'ЗБРОЯ ЕПОХИ В НОВІЙ ХАТІ' },
+    { type: 'heart', x: 6.5, y: 26.5, healPct: 0.5, label: '+50% ЖИТТЯ В ХАТІ (СЕРДЕЧКО)' },
+    { type: 'ammo', x: 22.5, y: 15.5, amount: 20, label: '+20 НАБОЇВ' }
+  );
+  ex.trampolines.push({ x: 22.5, y: 8.5, bounceAnim: 0 });
+}
+
+for (let idx = 0; idx < ERA_LADDERS.length; idx++) {
+  ERA_LADDERS[idx].push(
+    { x: 23.7, y: 5.0, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' },
+    { x: 23.7, y: 24.5, roofHeight: 1.65, label: 'ДРАБИНА НА КРИШУ ХАТИ' }
+  );
+}
+
+// Reference atmospheric particles: floating glowing embers/sparks + chimney smoke plumes + muzzle smoke
+let ambientEmbers = [];
+let muzzleSmokePuffs = [];
+let villageProps = []; // wooden carts, haystacks, firewood stacks, clay stoves
+let warCryCooldown = 0;
+let warCryWaveTimer = 0;
+
+function initReferenceAtmosphere() {
+  ambientEmbers = Array.from({ length: 42 }, () => ({
+    x: Math.random() * 960,
+    y: Math.random() * 600,
+    vx: 14 + Math.random() * 28,
+    vy: -12 - Math.random() * 24,
+    size: 1.5 + Math.random() * 2.6,
+    alpha: 0.45 + Math.random() * 0.55,
+    phase: Math.random() * Math.PI * 2
+  }));
+
+  muzzleSmokePuffs = [];
+
+  // Village props placed along the streets (carts, haystacks, clay ovens, woodpiles)
+  villageProps = [
+    { kind: 'oven', x: 7.4, y: 6.4 },
+    { kind: 'cart', x: 13.6, y: 7.4 },
+    { kind: 'haystack', x: 16.5, y: 8.5 },
+    { kind: 'woodpile', x: 13.6, y: 15.5 },
+    { kind: 'cart', x: 22.5, y: 18.5 },
+    { kind: 'haystack', x: 21.5, y: 4.5 }
+  ].filter(p => currentMap[Math.floor(p.y)]?.[Math.floor(p.x)] === 0);
+}
+
+// New Mechanic: "Козацький бойовий клич" (Key C) — knocks back & stuns nearby enemies for 2.5s
+function triggerCossackWarCry() {
+  if (gameState !== 'playing' || warCryCooldown > 0) return;
+  warCryCooldown = 5.0;
+  warCryWaveTimer = 0.65;
+  playSound('cannon');
+
+  const cryRadius = 5.2;
+  let affected = 0;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const dx = e.x - player.x;
+    const dy = e.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= cryRadius && d > 0.05) {
+      affected++;
+      e.stunTimer = 2.5;
+      e.hp -= 18;
+      e.hitFlash = 0.25;
+      // Knockback away from player if destination tile is open
+      const pushDist = 1.45;
+      const nx = e.x + (dx / d) * pushDist;
+      const ny = e.y + (dy / d) * pushDist;
+      if (currentMap[Math.floor(e.y)]?.[Math.floor(nx)] === 0) e.x = nx;
+      if (currentMap[Math.floor(ny)]?.[Math.floor(e.x)] === 0) e.y = ny;
+
+      if (e.hp <= 0) {
+        e.alive = false;
+        score += 100;
+        deathMarkers.push({
+          x: e.x,
+          y: e.y,
+          kind: Math.random() < 0.5 ? 'grave' : 'poop',
+          spawnTime: performance.now()
+        });
+      }
+    }
+  }
+  score += 20 + affected * 15;
+  showBanner(`🔱 КОЗАЦЬКИЙ БОЙОВИЙ КЛИЧ! Відкинуто й оглушено ворогів: ${affected}`, 2000);
+  checkEraClear();
+  updateHUD();
+}
+
+window.addEventListener('keydown', (e) => {
+  if (gameState === 'playing' && e.code === 'KeyC') {
+    triggerCossackWarCry();
+  }
+}, true);
+
+// Spawn gun barrel smoke puff when firing firearm
+const _origTriggerAttackV13 = triggerAttack;
+triggerAttack = function() {
+  const prevAmmo = player.ammo;
+  _origTriggerAttackV13();
+  const spec = getCurrentWeaponSpec();
+  if (spec.kind !== 'melee' && player.ammo < prevAmmo) {
+    for (let i = 0; i < 6; i++) {
+      muzzleSmokePuffs.push({
+        x: canvas.width * 0.62 + (Math.random() - 0.5) * 35,
+        y: canvas.height * 0.62 + (Math.random() - 0.5) * 20,
+        vx: -18 + Math.random() * 36,
+        vy: -35 - Math.random() * 35,
+        r: 14 + Math.random() * 18,
+        life: 0.65
+      });
+    }
+  }
+};
+
+// Override drawDeathMarkerWorld so poop ("какашка") has lively blinking eyes animation!
+const _origDrawDeathMarkerWorldV13 = drawDeathMarkerWorld;
+drawDeathMarkerWorld = function(ctx, cx, bottomY, size, kind) {
+  if (kind === 'grave') {
+    _origDrawDeathMarkerWorldV13(ctx, cx, bottomY, size, kind);
+    return;
+  }
+
+  // Animated blinking poop ("анімація какашок ніби моргають")
+  const nowSec = performance.now() * 0.001;
+  // Seeded phase from screen position so different poops blink asynchronously
+  const phase = (cx * 0.037) % 3.4;
+  const blinkCycle = (nowSec + phase) % 3.4;
+  // Double-blink or smooth eyelid close during [2.85 .. 3.12]
+  const isBlinking = (blinkCycle > 2.85 && blinkCycle < 3.02) || (blinkCycle > 3.14 && blinkCycle < 3.26);
+  const squish = Math.sin(nowSec * 4.2 + phase) * 0.04;
+
+  ctx.save();
+  const baseW = size * (0.60 + squish);
+  const h = size * (0.45 - squish * 0.5);
+  const layers = [
+    { yOff: -h * 0.18, rx: baseW * 0.48, ry: h * 0.22 },
+    { yOff: -h * 0.44, rx: baseW * 0.36, ry: h * 0.19 },
+    { yOff: -h * 0.68, rx: baseW * 0.22, ry: h * 0.16 }
+  ];
+  for (const l of layers) {
+    ctx.fillStyle = '#78350f';
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = Math.max(1.5, size * 0.03);
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY + l.yOff, l.rx, l.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Eyes on middle tier with blinking eyelids
+  const eyeY = bottomY - h * 0.44;
+  const eyeOffsetX = baseW * 0.13;
+  const eyeR = Math.max(2.4, size * 0.062);
+
+  if (isBlinking) {
+    // Closed cute curved eyelids
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(1.8, size * 0.035);
+    ctx.beginPath();
+    ctx.arc(cx - eyeOffsetX, eyeY, eyeR * 0.85, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + eyeOffsetX, eyeY, eyeR * 0.85, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  } else {
+    // Open eyes looking around slightly
+    const lookX = Math.sin(nowSec * 1.8 + phase) * eyeR * 0.28;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx - eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+    ctx.arc(cx + eyeOffsetX, eyeY, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(cx - eyeOffsetX + lookX, eyeY, eyeR * 0.48, 0, Math.PI * 2);
+    ctx.arc(cx + eyeOffsetX + lookX, eyeY, eyeR * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+};
+
+// Override loadEra to reduce enemy damage further (~0.72x) & init reference atmosphere
+const _origLoadEraV13 = loadEra;
+loadEra = function(idx) {
+  _origLoadEraV13(idx);
+  for (const e of enemies) {
+    e.damage = Math.max(3, Math.round((e.damage || 8) * 0.72));
+    e.stunTimer = 0;
+  }
+  warCryCooldown = 0;
+  warCryWaveTimer = 0;
+  initReferenceAtmosphere();
+};
+
+// Update embers, muzzle smoke, stunned enemies & war cry cooldown
+const _origUpdateV13 = update;
+update = function(dt) {
+  if (warCryCooldown > 0) warCryCooldown = Math.max(0, warCryCooldown - dt);
+  if (warCryWaveTimer > 0) warCryWaveTimer = Math.max(0, warCryWaveTimer - dt);
+
+  const stunnedSaved = new Map();
+  for (const e of enemies) {
+    if (e.alive && e.stunTimer > 0) {
+      e.stunTimer = Math.max(0, e.stunTimer - dt);
+      stunnedSaved.set(e, { speed: e.speed, attackTimer: e.attackTimer });
+      e.speed = 0;
+      e.attackTimer = 1.5;
+    }
+  }
+
+  _origUpdateV13(dt);
+
+  for (const [e, st] of stunnedSaved.entries()) {
+    e.speed = st.speed;
+  }
+
+  for (const emb of ambientEmbers) {
+    emb.x += emb.vx * dt;
+    emb.y += emb.vy * dt;
+    emb.phase += dt * 4;
+    if (emb.x > canvas.width) emb.x = 0;
+    if (emb.y < 0) {
+      emb.y = canvas.height;
+      emb.x = Math.random() * canvas.width;
+    }
+  }
+
+  for (let i = muzzleSmokePuffs.length - 1; i >= 0; i--) {
+    const p = muzzleSmokePuffs[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      muzzleSmokePuffs.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.r += 18 * dt;
+  }
+};
+
+// Render village props (ovens, carts, haystacks), muzzle smoke, floating embers, and war-cry shockwave
+const _origRenderV13 = render;
+render = function() {
+  _origRenderV13();
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const elevOffset = Math.min(H * 0.44, (player.z || 0) * 28);
+  const horizonY = Math.max(H * 0.22, Math.min(H * 0.78, H / 2 - elevOffset));
+
+  // Render rustic village props in Era 0 & Era 1 (clay oven, wooden cart, haystack, firewood)
+  if (currentEraIdx === 0 || currentEraIdx === 1) {
+    const sortedProps = villageProps
+      .map(p => ({ prop: p, dist: Math.hypot(p.x - player.x, p.y - player.y) }))
+      .sort((a, b) => b.dist - a.dist);
+
+    for (const item of sortedProps) {
+      const p = item.prop;
+      const dx = p.x - player.x;
+      const dy = p.y - player.y;
+      let ang = Math.atan2(dy, dx) - player.dir;
+      while (ang > Math.PI) ang -= Math.PI * 2;
+      while (ang < -Math.PI) ang += Math.PI * 2;
+      if (Math.abs(ang) >= player.fov * 0.75) continue;
+
+      const perpDist = Math.max(0.35, item.dist * Math.cos(ang));
+      const screenX = (0.5 + ang / player.fov) * W;
+      const sz = Math.min(H * 0.65, (H / perpDist) * 0.56);
+      const bottomY = horizonY + (H / perpDist) * 0.5;
+
+      ctx.save();
+      if (p.kind === 'haystack') {
+        // Golden haystack ("копиця сіна")
+        ctx.fillStyle = '#ca8a04';
+        ctx.beginPath();
+        ctx.moveTo(screenX - sz * 0.55, bottomY);
+        ctx.quadraticCurveTo(screenX, bottomY - sz * 1.15, screenX + sz * 0.55, bottomY);
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.kind === 'cart') {
+        // Wooden village cart ("дерев'яний віз")
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(screenX - sz * 0.5, bottomY - sz * 0.45, sz, sz * 0.24);
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = Math.max(2, sz * 0.05);
+        ctx.beginPath();
+        ctx.arc(screenX - sz * 0.3, bottomY - sz * 0.16, sz * 0.16, 0, Math.PI * 2);
+        ctx.arc(screenX + sz * 0.3, bottomY - sz * 0.16, sz * 0.16, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'oven') {
+        // Whitewashed outdoor clay oven ("піч біля хати")
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(screenX - sz * 0.42, bottomY - sz * 0.72, sz * 0.84, sz * 0.72);
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.arc(screenX, bottomY - sz * 0.34, sz * 0.18, Math.PI, 0);
+        ctx.fill();
+      } else {
+        // Firewood stack ("дрова")
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(screenX - sz * 0.45, bottomY - sz * 0.35, sz * 0.9, sz * 0.35);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Gunpowder smoke puffs near weapon barrel
+  for (const p of muzzleSmokePuffs) {
+    ctx.save();
+    ctx.fillStyle = `rgba(226, 232, 240, ${(p.life * 0.45).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Drifting golden embers & sparks matching the reference mood
+  ctx.save();
+  for (const emb of ambientEmbers) {
+    const flicker = 0.55 + 0.45 * Math.sin(emb.phase);
+    ctx.fillStyle = `rgba(251, 191, 36, ${(emb.alpha * flicker * 0.75).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(emb.x, emb.y, emb.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Golden war-cry shockwave visual flash
+  if (warCryWaveTimer > 0) {
+    ctx.save();
+    const a = (warCryWaveTimer / 0.65) * 0.42;
+    ctx.strokeStyle = `rgba(250, 204, 21, ${a.toFixed(2)})`;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(8, 8, W - 16, H - 16);
+    ctx.restore();
+  }
+};
+
+
+// ============================================================================
+// KOZAK STRIKE v14 UPGRADE:
+// 1. Сувора перевірка стін (hasWallBetween + zBuffer) — вороги, бочки, предмети
+//    та союзники більше НІКОЛИ не просвічуються крізь стіни
+// 2. Гарантований підбір сердечок та патронів (збільшений радіус 1.25, працює
+//    незалежно від висоти стрибка, одразу поповнює обойму і запас патронів)
+// 3. Батут підкидає у ~5 разів вище (vz = 16.6, висота польоту ~8.8м над селом)
+// ============================================================================
+
+const _origUpdateV14 = update;
+update = function(dt) {
+  _origUpdateV14(dt);
+  if (gameState !== 'playing') return;
+
+  // Гарантований підбір усіх сердечок та патронів на рівні
+  const set = ERA_WEAPON_SETS[currentEraIdx] || ERA_WEAPON_SETS[0];
+  for (const p of levelPickups) {
+    if (p.collected) continue;
+    const dist2D = Math.hypot(player.x - p.x, player.y - p.y);
+    if (dist2D < 1.25) {
+      if (p.type === 'heart') {
+        p.collected = true;
+        const healAmount = Math.max(40, Math.round(player.maxHp * (p.healPct || 0.5)));
+        if (player.hp < player.maxHp) {
+          player.hp = Math.min(player.maxHp, player.hp + healAmount);
+        } else {
+          player.maxHp += 25;
+          player.hp = player.maxHp;
+        }
+        score += 50;
+        playSound('heart');
+        updateHUD();
+        showBanner(`❤️ СЕРДЕЧКО ПІДІБРАНО! Здоров'я: ${Math.ceil(player.hp)} / ${player.maxHp}`, 2000);
+      } else if (p.type === 'ammo') {
+        p.collected = true;
+        const addAmt = p.amount || 16;
+        weaponAmmoPool.pistol = Math.min(set.pistol.maxAmmo * 4, (weaponAmmoPool.pistol || 0) + addAmt);
+        if (set.special) {
+          weaponAmmoPool.special = Math.min(set.special.maxAmmo * 3, (weaponAmmoPool.special || 0) + addAmt);
+        }
+        // Якщо зараз у руках вогнепальна зброя — одразу дозаряджаємо поточну обойму
+        const curSpec = getCurrentWeaponSpec();
+        if (curSpec.kind !== 'melee') {
+          player.ammo = Math.min(curSpec.maxAmmo, (player.ammo || 0) + addAmt);
+          weaponAmmoPool[activeWeaponSlot] = player.ammo;
+        }
+        score += 30;
+        playSound('pickup');
+        updateHUD();
+        showBanner(`🔫 ПАТРОНИ ПІДІБРАНО (+${addAmt})! Боєкомплект поповнено!`, 1900);
+      }
+    }
+  }
+};
+
+// Перевірка видимості для додаткових об'єктів v11–v13 (драбини, часіки, козаки, бочки, декор),
+// щоб нічого не просвічувалось крізь стіни
+const _origHasWallBetweenV14 = hasWallBetween;

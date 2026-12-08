@@ -728,3 +728,10 @@ h2 {
   transition: opacity 0.16s ease-out;
   z-index: 12;
 }
+
+
+/* === v13 Golden-Hour Village Atmosphere & Tactical HUD Polish === */
+#game-container {
+  border-color: #eab308;
+  box-shadow: 0 0 48px rgba(180, 83, 9, 0.45), 0 0 24px rgba(0, 87, 183, 0.45);
+}
