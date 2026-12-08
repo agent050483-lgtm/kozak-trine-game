@@ -1,5 +1,5 @@
 // ============================================================================
-// KOZAK STRIKE 3D v2 (Three.js Edition)
+// KOZAK STRIKE 3D v3 (Three.js Edition)
 // ============================================================================
 
 const canvas = document.getElementById('scene3d');
@@ -381,13 +381,54 @@ let warCryCooldown = 0;
 
 const texLoader = new THREE.TextureLoader();
 const loadedTextures = {};
+const ALL_SPRITE_FILES = [
+  'sprite_enemy_future.png',
+  'sprite_enemy_past.png',
+  'sprite_enemy_present.png',
+  'sprite_enemy_putin.png',
+  'sprite_ghoul_run_0.png',
+  'sprite_ghoul_run_1.png',
+  'sprite_ghoul_run_2.png',
+  'sprite_ghoul_run_3.png',
+  'sprite_ghoul_run_4.png',
+  'sprite_ghoul_run_5.png',
+  'sprite_pig_run_0.png',
+  'sprite_pig_run_1.png',
+  'sprite_pig_run_2.png',
+  'sprite_pig_run_3.png',
+  'sprite_pig_run_4.png',
+  'sprite_pig_run_5.png',
+  'sprite_putin_run_0.png',
+  'sprite_putin_run_1.png',
+  'sprite_putin_run_2.png',
+  'sprite_putin_run_3.png',
+  'sprite_putin_run_4.png',
+  'sprite_putin_run_5.png',
+  'sprite_raider_gun_run_0.png',
+  'sprite_raider_gun_run_1.png',
+  'sprite_raider_gun_run_2.png',
+  'sprite_raider_gun_run_3.png',
+  'sprite_raider_gun_run_4.png',
+  'sprite_raider_gun_run_5.png'
+];
+
 function getSpriteTex(filename) {
   if (!loadedTextures[filename]) {
-    const t = texLoader.load(filename);
+    const t = texLoader.load(filename, (loaded) => {
+      loaded.needsUpdate = true;
+    });
     t.colorSpace = THREE.SRGBColorSpace;
+    t.generateMipmaps = false;
+    t.minFilter = THREE.LinearFilter;
+    t.magFilter = THREE.LinearFilter;
     loadedTextures[filename] = t;
   }
   return loadedTextures[filename];
+}
+
+// Preload all enemy & death sprite textures immediately so frames never blink
+for (const fname of ALL_SPRITE_FILES) {
+  getSpriteTex(fname);
 }
 
 const viewmodelGroup = new THREE.Group();
@@ -436,12 +477,12 @@ rightSleeve.position.set(0.26, -0.38, -0.12);
 pistolGroup.add(rightSleeve);
 
 const leftSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 0.38, 10), sleeveMat);
-leftSleeve.rotation.set(Math.PI / 2.6, 0, -0.45);
+leftSleeve.rotation.x = Math.PI / 2.6, 0, -0.45;
 leftSleeve.position.set(-0.04, -0.36, -0.18);
 pistolGroup.add(leftSleeve);
 
 const leftCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 10), redTrimMat);
-leftCuff.rotation.set(Math.PI / 2.6, 0, -0.45);
+leftCuff.rotation.x = Math.PI / 2.6, 0, -0.45;
 leftCuff.position.set(0.03, -0.30, -0.26);
 pistolGroup.add(leftCuff);
 
@@ -633,7 +674,6 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true) 
     hutGroup.add(winPane);
   }
 
-  // Interior: Pich (stove), oak table, bread, bench, rushnyk
   const pich = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.85, 1.35), wallMat);
   pich.position.set(cx - w / 2 + 0.92, 0.92, cz - d / 2 + 0.88);
   hutGroup.add(pich);
@@ -683,7 +723,6 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true) 
   interiorLight.position.set(cx, 2.35, cz);
   hutGroup.add(interiorLight);
 
-  // Exterior fence with clay jugs
   const fencePosts = 5;
   for (let i = 0; i < fencePosts; i++) {
     const px = cx - w / 2 - 0.45 - i * 0.52;
@@ -736,7 +775,6 @@ function addUkrainianVillageDetails() {
   const woodMatProp = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.85 });
   const hayMat = new THREE.MeshStandardMaterial({ map: texThatch, roughness: 0.95 });
 
-  // Well with crane
   const wellGrp = new THREE.Group();
   const wellBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.45), woodMatProp);
   wellBox.position.y = 0.475;
@@ -770,7 +808,6 @@ function addUkrainianVillageDetails() {
   worldGroup.add(wellGrp);
   colliders.push({ minX: -0.8, maxX: 0.8, minZ: -3.3, maxZ: -1.7, height: 1.0 });
 
-  // Windmill
   const millGrp = new THREE.Group();
   const millBody = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.3, 6.2, 8), woodMatProp);
   millBody.position.y = 3.1;
@@ -802,7 +839,6 @@ function addUkrainianVillageDetails() {
   worldGroup.add(millGrp);
   colliders.push({ minX: 24.8, maxX: 29.2, minZ: -28.2, maxZ: -23.8, height: 6.5 });
 
-  // Sunflowers & Pumpkins
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.8 });
   const petalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.25 });
   const seedMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.9 });
@@ -1026,14 +1062,16 @@ function buildLevel3D(eraIdx) {
 
   for (const cfg of enemyConfigs) {
     if (Math.hypot(cfg.x - player.x, cfg.z - player.z) < 6.5) continue;
+    const frameTexs = cfg.frames.map(f => getSpriteTex(f));
     const mat = new THREE.MeshBasicMaterial({
-      map: getSpriteTex(cfg.frames[0]),
+      map: frameTexs[0],
       transparent: true,
-      alphaTest: 0.35,
+      alphaTest: 0.25,
       side: THREE.DoubleSide
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.25), mat);
     mesh.position.set(cfg.x, 1.12, cfg.z);
+    mesh.frustumCulled = false;
     worldGroup.add(mesh);
 
     const scaledHp = Math.round((cfg.hp + eraIdx * 20) * currentDiff.enemyHpMult);
@@ -1049,7 +1087,8 @@ function buildLevel3D(eraIdx) {
       attackTimer: 0.9 + Math.random(),
       stunTimer: 0,
       hitFlash: 0,
-      animFrames: cfg.frames,
+      frameTexs,
+      currentFrameIdx: 0,
       animTimer: Math.random() * 6
     });
   }
@@ -1131,11 +1170,12 @@ function buildLevel3D(eraIdx) {
     const allyMat = new THREE.MeshBasicMaterial({
       map: getSpriteTex('sprite_enemy_past.png'),
       transparent: true,
-      alphaTest: 0.35,
+      alphaTest: 0.25,
       side: THREE.DoubleSide
     });
     const spMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.05), allyMat);
     spMesh.position.set(0, 1.02, 0.05);
+    spMesh.frustumCulled = false;
     grp.add(spMesh);
 
     grp.position.set(ax, 0, az);
@@ -1159,7 +1199,7 @@ function buildLevel3D(eraIdx) {
   worldGroup.add(emberPoints);
 
   updateHUD();
-  showBanner(`${era.name} (${currentDiff.label}) — Підходь до дверей хат і натискай [E], щоб зайти всередину!`, 3400);
+  showBanner(`${era.name} (${currentDiff.label}) — Вороги стріляють зблизька. Використовуй [E] для дверей та драбин!`, 3400);
 }
 
 function isBlockedByWall(x1, z1, x2, z2) {
@@ -1178,25 +1218,55 @@ function isBlockedByWall(x1, z1, x2, z2) {
   return false;
 }
 
-function spawnBloodSplash3D(x, y, z, count = 12) {
-  const bMat = new THREE.MeshBasicMaterial({ color: 0xb91c1c });
+// Abundant arterial & wound blood splash on hit
+function spawnBloodSplash3D(x, y, z, count = 28) {
+  const darkBlood = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+  const brightBlood = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+
   for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.06 + Math.random() * 0.05, 6, 6), bMat);
-    m.position.set(x, y, z);
+    const mat = (i % 2 === 0) ? brightBlood : darkBlood;
+    const radius = 0.065 + Math.random() * 0.085;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 7, 7), mat);
+    m.position.set(
+      x + (Math.random() - 0.5) * 0.45,
+      y + (Math.random() - 0.5) * 0.55,
+      z + (Math.random() - 0.5) * 0.45
+    );
     worldGroup.add(m);
     const ang = Math.random() * Math.PI * 2;
-    const spd = 1.5 + Math.random() * 3.5;
+    const spd = 1.8 + Math.random() * 4.8;
     bloodParticles.push({
       mesh: m,
       vx: Math.cos(ang) * spd,
-      vy: 2.0 + Math.random() * 3.2,
+      vy: 2.2 + Math.random() * 4.2,
       vz: Math.sin(ang) * spd,
-      life: 0.65 + Math.random() * 0.35
+      life: 0.75 + Math.random() * 0.45
     });
   }
-  bloodFlashEl.style.opacity = '0.85';
+
+  // Ground blood pool decal under wound
+  const poolCanvas = document.createElement('canvas');
+  poolCanvas.width = 64; poolCanvas.height = 64;
+  const pg = poolCanvas.getContext('2d');
+  const grad = pg.createRadialGradient(32, 32, 3, 32, 32, 28);
+  grad.addColorStop(0, 'rgba(153, 27, 27, 0.92)');
+  grad.addColorStop(0.6, 'rgba(127, 29, 29, 0.65)');
+  grad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+  pg.fillStyle = grad;
+  pg.fillRect(0, 0, 64, 64);
+  const poolTex = new THREE.CanvasTexture(poolCanvas);
+  const pool = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.95),
+    new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false })
+  );
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(x + (Math.random() - 0.5) * 0.35, 0.02, z + (Math.random() - 0.5) * 0.35);
+  worldGroup.add(pool);
+  bulletDecals.push(pool);
+
+  bloodFlashEl.style.opacity = '0.92';
   clearTimeout(bloodFlashEl._t);
-  bloodFlashEl._t = setTimeout(() => { bloodFlashEl.style.opacity = '0'; }, 140);
+  bloodFlashEl._t = setTimeout(() => { bloodFlashEl.style.opacity = '0'; }, 160);
 }
 
 function spawnGunSmoke3D() {
@@ -1218,12 +1288,14 @@ function spawnGunSmoke3D() {
   }
 }
 
-function spawnDeathMarker3D(x, z) {
+// Death outcomes: 0 = poop with blinking eyes, 1 = used condom, 2 = grave with cross, 3 = bloody corpse on ground
+function spawnDeathMarker3D(x, z, deathTex) {
   const grp = new THREE.Group();
-  const isPoop = Math.random() < 0.55;
+  const variant = Math.floor(Math.random() * 4);
   let eyeLeft = null, eyeRight = null;
 
-  if (isPoop) {
+  if (variant === 0) {
+    // 1. Poop with blinking eyes
     const brownMat = new THREE.MeshStandardMaterial({ color: 0x6b3410, roughness: 0.7 });
     const t1 = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), brownMat);
     t1.scale.set(1.15, 0.55, 1.15); t1.position.y = 0.16; grp.add(t1);
@@ -1239,17 +1311,74 @@ function spawnDeathMarker3D(x, z) {
     eyeRight = eyeLeft.clone();
     eyeRight.position.x = 0.08;
     grp.add(eyeRight);
+  } else if (variant === 1) {
+    // 2. Used condom on ground
+    const latexMat = new THREE.MeshStandardMaterial({
+      color: 0xfef3c7,
+      roughness: 0.22,
+      transparent: true,
+      opacity: 0.88
+    });
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 8, 16), latexMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(-0.14, 0.04, 0);
+    grp.add(ring);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.12, 0.36, 12), latexMat);
+    shaft.rotation.z = Math.PI / 2 - 0.15;
+    shaft.position.set(0.04, 0.08, 0.02);
+    grp.add(shaft);
+
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), tipMat);
+    tip.position.set(0.22, 0.10, 0.05);
+    grp.add(tip);
+  } else if (variant === 2) {
+    // 3. Grave mound with cross
+    const mound = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.95 })
+    );
+    mound.scale.set(1.25, 0.42, 0.75);
+    mound.position.y = 0.02;
+    grp.add(mound);
+
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.85 });
+    const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.11), crossMat);
+    vBeam.position.set(0, 0.46, -0.22);
+    grp.add(vBeam);
+    const hBeam = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.11), crossMat);
+    hBeam.position.set(0, 0.68, -0.22);
+    grp.add(hBeam);
   } else {
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
-    const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 0.14), stoneMat);
-    vBeam.position.y = 0.42; grp.add(vBeam);
-    const hBeam = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.14), stoneMat);
-    hBeam.position.y = 0.62; grp.add(hBeam);
+    // 4. Corpse lying on ground in blood
+    const bloodPool = new THREE.Mesh(
+      new THREE.CircleGeometry(0.82, 16),
+      new THREE.MeshBasicMaterial({ color: 0x991b1b, side: THREE.DoubleSide })
+    );
+    bloodPool.rotation.x = -Math.PI / 2;
+    bloodPool.position.y = 0.025;
+    grp.add(bloodPool);
+
+    const bodyPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 1.85),
+      new THREE.MeshBasicMaterial({
+        map: deathTex || getSpriteTex('sprite_pig_run_0.png'),
+        color: 0xdca5a5,
+        transparent: true,
+        alphaTest: 0.25,
+        side: THREE.DoubleSide
+      })
+    );
+    bodyPlane.rotation.x = -Math.PI / 2;
+    bodyPlane.rotation.z = (Math.random() - 0.5) * 1.4;
+    bodyPlane.position.y = 0.05;
+    grp.add(bodyPlane);
   }
 
   grp.position.set(x, 0, z);
   worldGroup.add(grp);
-  deathMarkers.push({ group: grp, eyeLeft, eyeRight, isPoop, phase: Math.random() * 3.5 });
+  deathMarkers.push({ group: grp, eyeLeft, eyeRight, variant, phase: Math.random() * 3.5 });
 }
 
 function detonateBarrel3D(barrel) {
@@ -1272,13 +1401,13 @@ function detonateBarrel3D(barrel) {
     if (d <= radius) {
       e.hp -= Math.round(130 * (1 - d / (radius + 1)));
       e.hitFlash = 0.25;
-      spawnBloodSplash3D(e.x, 1.1, e.z, 14);
+      spawnBloodSplash3D(e.x, 1.1, e.z, 26);
       hits++;
       if (e.hp <= 0) {
         e.alive = false;
         e.mesh.visible = false;
         score += 100;
-        spawnDeathMarker3D(e.x, e.z);
+        spawnDeathMarker3D(e.x, e.z, e.frameTexs[0]);
       }
     }
   }
@@ -1288,6 +1417,33 @@ function detonateBarrel3D(barrel) {
 }
 
 const raycaster = new THREE.Raycaster();
+
+// Gentle aim magnetism toward enemies near crosshair
+function applyGentleAimMagnetism(rayOrigin, rayDir) {
+  let bestTarget = null;
+  let bestAngle = 0.095; // ~5.4 degrees subtle magnetism cone
+
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const targetPt = new THREE.Vector3(e.x, 1.15, e.z);
+    const toTarget = targetPt.clone().sub(rayOrigin);
+    const dist = toTarget.length();
+    if (dist < 0.5 || dist > 48) continue;
+    if (isBlockedByWall(rayOrigin.x, rayOrigin.z, e.x, e.z)) continue;
+    toTarget.normalize();
+    const angle = rayDir.angleTo(toTarget);
+    if (angle < bestAngle) {
+      bestAngle = angle;
+      bestTarget = toTarget;
+    }
+  }
+
+  if (bestTarget) {
+    // Blend 35% toward enemy center for gentle aim assist
+    return rayDir.clone().lerp(bestTarget, 0.35).normalize();
+  }
+  return rayDir;
+}
 
 function performAttack() {
   if (gameState !== 'playing' || player.attackCooldown > 0 || player.reloading) return;
@@ -1323,12 +1479,12 @@ function performAttack() {
           e.hitFlash = 0.2;
           playSfx('hit');
           showHitmarker();
-          spawnBloodSplash3D(e.x, 1.15, e.z, 12);
+          spawnBloodSplash3D(e.x, 1.15, e.z, 26);
           if (e.hp <= 0) {
             e.alive = false;
             e.mesh.visible = false;
             score += 100;
-            spawnDeathMarker3D(e.x, e.z);
+            spawnDeathMarker3D(e.x, e.z, e.frameTexs[0]);
             checkLevelComplete();
           }
           updateHUD();
@@ -1353,8 +1509,9 @@ function performAttack() {
   updateHUD();
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-  const rayOrigin = raycaster.ray.origin;
-  const rayDir = raycaster.ray.direction;
+  const rayOrigin = raycaster.ray.origin.clone();
+  const rayDir = applyGentleAimMagnetism(rayOrigin, raycaster.ray.direction.clone());
+  raycaster.set(rayOrigin, rayDir);
 
   const worldHits = raycaster.intersectObjects(solidRayMeshes, false);
   const closestSolidDist = worldHits.length > 0 ? worldHits[0].distance : 75;
@@ -1377,7 +1534,7 @@ function performAttack() {
     const proj = toCenter.dot(rayDir);
     if (proj < 0.3 || proj > bestEnemyDist) continue;
     const closestPt = rayOrigin.clone().addScaledVector(rayDir, proj);
-    if (closestPt.distanceTo(center) <= 0.78) {
+    if (closestPt.distanceTo(center) <= 0.85) {
       bestEnemyDist = proj;
       hitEnemy = e;
     }
@@ -1389,12 +1546,12 @@ function performAttack() {
     score += 25;
     playSfx('hit');
     showHitmarker();
-    spawnBloodSplash3D(hitEnemy.x, 1.15, hitEnemy.z, 12);
+    spawnBloodSplash3D(hitEnemy.x, 1.15, hitEnemy.z, 28);
     if (hitEnemy.hp <= 0) {
       hitEnemy.alive = false;
       hitEnemy.mesh.visible = false;
       score += 100;
-      spawnDeathMarker3D(hitEnemy.x, hitEnemy.z);
+      spawnDeathMarker3D(hitEnemy.x, hitEnemy.z, hitEnemy.frameTexs[0]);
       checkLevelComplete();
     }
     updateHUD();
@@ -1492,7 +1649,7 @@ function triggerWarCry() {
         e.alive = false;
         e.mesh.visible = false;
         score += 100;
-        spawnDeathMarker3D(e.x, e.z);
+        spawnDeathMarker3D(e.x, e.z, e.frameTexs[0]);
       }
     }
   }
@@ -1564,7 +1721,6 @@ canvas.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
-// Analog Stick Centered inside D-Pad Crosshair
 const dpadPad = document.getElementById('dpad-joystick-pad');
 const stickKnob = document.getElementById('joystick-stick');
 let joyVecX = 0;
@@ -1934,6 +2090,8 @@ function animate(now) {
     }
 
     const timeScale = slowMoTimer > 0 ? 0.22 : 1.0;
+    const shootRange = 8.5; // Enemies only shoot when close
+
     for (const e of enemies) {
       if (!e.alive) continue;
       e.mesh.lookAt(camera.position.x, e.mesh.position.y, camera.position.z);
@@ -1953,7 +2111,7 @@ function animate(now) {
       const dx = player.x - e.x;
       const dz = player.z - e.z;
       const dist = Math.hypot(dx, dz);
-      const canSee = dist < 24 && !isBlockedByWall(e.x, e.z, player.x, player.z);
+      const canSee = dist < 26 && !isBlockedByWall(e.x, e.z, player.x, player.z);
 
       if (canSee) {
         if (dist > 2.2) {
@@ -1973,13 +2131,18 @@ function animate(now) {
           }
 
           e.animTimer += dt * 10 * timeScale;
-          const fIdx = Math.floor(e.animTimer) % e.animFrames.length;
-          e.mesh.material.map = getSpriteTex(e.animFrames[fIdx]);
+          const fIdx = Math.floor(e.animTimer) % e.frameTexs.length;
+          if (fIdx !== e.currentFrameIdx) {
+            e.currentFrameIdx = fIdx;
+            e.mesh.material.map = e.frameTexs[fIdx];
+            e.mesh.material.needsUpdate = true;
+          }
         }
 
+        // Enemies do NOT shoot from far away; they start shooting only when close
         e.attackTimer -= dt * timeScale;
-        if (e.attackTimer <= 0 && dist < 16) {
-          e.attackTimer = 1.35 + Math.random() * 0.5;
+        if (e.attackTimer <= 0 && dist <= shootRange) {
+          e.attackTimer = 1.25 + Math.random() * 0.45;
           if (player.invulnTimer <= 0) {
             player.hp -= e.damage;
             damageFlashEl.style.opacity = '0.8';
@@ -2012,12 +2175,12 @@ function animate(now) {
           ally.cooldown = 0.85;
           nearest.hp -= 30;
           nearest.hitFlash = 0.2;
-          spawnBloodSplash3D(nearest.x, 1.15, nearest.z, 8);
+          spawnBloodSplash3D(nearest.x, 1.15, nearest.z, 22);
           if (nearest.hp <= 0) {
             nearest.alive = false;
             nearest.mesh.visible = false;
             score += 100;
-            spawnDeathMarker3D(nearest.x, nearest.z);
+            spawnDeathMarker3D(nearest.x, nearest.z, nearest.frameTexs[0]);
             checkLevelComplete();
             updateHUD();
           }
@@ -2055,7 +2218,7 @@ function animate(now) {
 
     const tSec = now * 0.001;
     for (const dm of deathMarkers) {
-      if (dm.isPoop && dm.eyeLeft && dm.eyeRight) {
+      if (dm.variant === 0 && dm.eyeLeft && dm.eyeRight) {
         const cyc = (tSec + dm.phase) % 3.2;
         const blink = (cyc > 2.75 && cyc < 2.92) || (cyc > 3.02 && cyc < 3.15);
         dm.eyeLeft.scale.y = blink ? 0.12 : 1.0;
