@@ -426,7 +426,14 @@ const ALL_SPRITE_FILES = [
   'sprite_hut_style_0.png',
   'sprite_hut_style_1.png',
   'sprite_hut_style_2.png',
-  'sprite_hut_style_3.png'
+  'sprite_hut_style_3.png',
+  'sprite_new_hut_0.png',
+  'sprite_new_hut_1.png',
+  'sprite_new_hut_2.png',
+  'sprite_new_hut_grid_0.png',
+  'sprite_new_hut_grid_1.png',
+  'sprite_new_hut_grid_2.png',
+  'sprite_new_hut_grid_3.png'
 ];
 
 function getSpriteTex(filename) {
@@ -1253,6 +1260,33 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
   attachGlbInteriorModel(hutGroup, 'model_chest.glb', chestX, 0.08, chestZ, Math.PI / 2, 1.0);
   attachGlbInteriorModel(hutGroup, 'model_table_set.glb', tableX, 0.08, tableZ, 0, 1.0);
   attachGlbInteriorModel(hutGroup, 'model_rushnyky_kilim.glb', cx, 0.08, cz - d * 0.15, 0, 1.0);
+
+
+  // Attach newly added hut illustrations (input_file_10..13) as yard facade billboards alongside huts
+  const newHutSpriteNames = [
+    'sprite_new_hut_0.png',
+    'sprite_new_hut_1.png',
+    'sprite_new_hut_grid_0.png',
+    'sprite_new_hut_grid_1.png',
+    'sprite_new_hut_grid_2.png',
+    'sprite_new_hut_grid_3.png',
+    'sprite_new_hut_2.png'
+  ];
+  const chosenNewHutSprite = newHutSpriteNames[styleIdx % newHutSpriteNames.length];
+  const newHutTex = getSpriteTex(chosenNewHutSprite);
+  const newHutCard = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 4.5),
+    new THREE.MeshBasicMaterial({
+      map: newHutTex,
+      transparent: true,
+      alphaTest: 0.2,
+      side: THREE.DoubleSide
+    })
+  );
+  const cardSide = (styleIdx % 2 === 0) ? 1 : -1;
+  newHutCard.position.set(cx + cardSide * (w * 0.5 + 3.4), 2.25, cz);
+  newHutCard.frustumCulled = false;
+  hutGroup.add(newHutCard);
 
   worldGroup.add(hutGroup);
   huts.push({ cx, cz, w, d, wallH, roofH, ladderPos });
@@ -2482,6 +2516,16 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  for (const child of worldGroup.children) {
+    if (child && child.children) {
+      for (const sub of child.children) {
+        if (sub.geometry && sub.geometry.type === 'PlaneGeometry' && sub.geometry.parameters && sub.geometry.parameters.width === 5.6) {
+          sub.lookAt(camera.position.x, sub.position.y, camera.position.z);
+        }
+      }
+    }
+  }
 
   if (windmillBlades) {
     windmillBlades.rotation.z += dt * 0.45;
