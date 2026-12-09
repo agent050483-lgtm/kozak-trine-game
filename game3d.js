@@ -426,14 +426,7 @@ const ALL_SPRITE_FILES = [
   'sprite_hut_style_0.png',
   'sprite_hut_style_1.png',
   'sprite_hut_style_2.png',
-  'sprite_hut_style_3.png',
-  'sprite_new_hut_0.png',
-  'sprite_new_hut_1.png',
-  'sprite_new_hut_2.png',
-  'sprite_new_hut_grid_0.png',
-  'sprite_new_hut_grid_1.png',
-  'sprite_new_hut_grid_2.png',
-  'sprite_new_hut_grid_3.png'
+  'sprite_hut_style_3.png'
 ];
 
 function getSpriteTex(filename) {
@@ -824,33 +817,37 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
     z: doorZ
   });
 
-  // Layered overhanging thatched roof (lower wide eaves + upper thick cap) matching the 4 reference huts
-  const roofRadius = Math.max(w, d) * 0.86;
-  const roofGeo = new THREE.ConeGeometry(roofRadius, roofH, 4);
-  roofGeo.rotateY(Math.PI / 4);
-  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
-  roofMesh.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
-  roofMesh.position.set(cx, wallH + roofH / 2 - 0.22, cz);
-  roofMesh.castShadow = true;
-  hutGroup.add(roofMesh);
-  registerSolidTarget(roofMesh);
-
-  const upperRoofGeo = new THREE.ConeGeometry(roofRadius * 0.62, roofH * 0.62, 4);
-  upperRoofGeo.rotateY(Math.PI / 4);
-  const upperRoofMesh = new THREE.Mesh(upperRoofGeo, roofMat);
-  upperRoofMesh.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
-  upperRoofMesh.position.set(cx, wallH + roofH * 0.72, cz);
-  hutGroup.add(upperRoofMesh);
-
-  // Brick chimney
-  const chimneyMat = new THREE.MeshStandardMaterial({ map: texBrickChimney, roughness: 0.88 });
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.25, 0.58), chimneyMat);
-  chimney.position.set(cx + w * 0.2, wallH + roofH * 0.78, cz - d * 0.12);
-  hutGroup.add(chimney);
-  registerSolidTarget(chimney);
-  const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), chimneyMat);
-  chimneyCap.position.set(cx + w * 0.2, wallH + roofH * 0.78 + 0.64, cz - d * 0.12);
-  hutGroup.add(chimneyCap);
+  // True 3D `.glb` thatched roof with ridge cross-poles (ключини) & brick chimney seated flush on the walls (y = 0 -> 3.02m)
+  const hutRoofGlbs = [
+    'model_hut_roof_0.glb',
+    'model_hut_roof_1.glb',
+    'model_hut_roof_2.glb',
+    'model_hut_roof_3.glb'
+  ];
+  const chosenRoofGlb = hutRoofGlbs[styleIdx % hutRoofGlbs.length];
+  if (gltfLoader) {
+    const applyRoof3d = (srcScene) => {
+      const rInst = srcScene.clone(true);
+      rInst.position.set(cx, 0.0, cz);
+      rInst.scale.set(w / 6.4, 1.0, d / 5.2);
+      rInst.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          registerSolidTarget(obj);
+        }
+      });
+      hutGroup.add(rInst);
+    };
+    if (glbModelCache[chosenRoofGlb]) {
+      applyRoof3d(glbModelCache[chosenRoofGlb]);
+    } else {
+      gltfLoader.load(chosenRoofGlb, (gltf) => {
+        glbModelCache[chosenRoofGlb] = gltf.scene;
+        applyRoof3d(gltf.scene);
+      }, undefined, () => {});
+    }
+  }
 
   const isBlueTrim = (styleIdx === 1 || styleIdx === 3);
   const hasFloral = (styleIdx === 0 || styleIdx === 3);
@@ -1007,6 +1004,21 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
       hutGroup.add(center);
     }
 
+    // Clay jugs (глечики) inverted on top of wattle fence stakes
+    const jugClayMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.72 });
+    for (const jStake of [0, 3]) {
+      const jx = cx - w * 0.28 - 1.1 + jStake * 0.55;
+      const jugTop = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), jugClayMat);
+      jugTop.position.set(jx, 1.12, fz);
+      hutGroup.add(jugTop);
+    }
+
+    // Wooden cart wheel leaning against the side wall (matching the reference cottage)
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 16), frameMat);
+    wheelRing.rotation.y = Math.PI / 2;
+    wheelRing.position.set(cx + w / 2 + 0.12, 0.46, cz + d * 0.2);
+    hutGroup.add(wheelRing);
+
     // Stacked firewood logs next to the porch
     for (let lr = 0; lr < 3; lr++) {
       for (let lc = 0; lc < 4 - lr; lc++) {
@@ -1016,6 +1028,20 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
         hutGroup.add(log);
       }
     }
+  }
+
+  // Hanging garlic & red pepper braids under the porch eaves (matching reference hut #3)
+  const eaveZ = doorSide === 'front' ? (frontZ + 0.88) : (backZ - 0.88);
+  const garlicMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.8 });
+  const pepperMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+  for (let b = 0; b < 4; b++) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), garlicMat);
+    bulb.position.set(cx - 0.56, 2.12 - b * 0.09, eaveZ);
+    hutGroup.add(bulb);
+    const pep = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.14, 7), pepperMat);
+    pep.rotation.x = Math.PI;
+    pep.position.set(cx - 0.42, 2.10 - b * 0.09, eaveZ);
+    hutGroup.add(pep);
   }
 
   // === AUTHENTIC UKRAINIAN HUT INTERIOR (ПІЧ, РУШНИКИ, СКРИНЯ, ЛАВИ, СТІЛ, ПРЯДКА, КИЛИМ) ===
@@ -1261,32 +1287,6 @@ function createEnterableHut(cx, cz, w, d, doorSide = 'front', addLadder = true, 
   attachGlbInteriorModel(hutGroup, 'model_table_set.glb', tableX, 0.08, tableZ, 0, 1.0);
   attachGlbInteriorModel(hutGroup, 'model_rushnyky_kilim.glb', cx, 0.08, cz - d * 0.15, 0, 1.0);
 
-
-  // Attach newly added hut illustrations (input_file_10..13) as yard facade billboards alongside huts
-  const newHutSpriteNames = [
-    'sprite_new_hut_0.png',
-    'sprite_new_hut_1.png',
-    'sprite_new_hut_grid_0.png',
-    'sprite_new_hut_grid_1.png',
-    'sprite_new_hut_grid_2.png',
-    'sprite_new_hut_grid_3.png',
-    'sprite_new_hut_2.png'
-  ];
-  const chosenNewHutSprite = newHutSpriteNames[styleIdx % newHutSpriteNames.length];
-  const newHutTex = getSpriteTex(chosenNewHutSprite);
-  const newHutCard = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 4.5),
-    new THREE.MeshBasicMaterial({
-      map: newHutTex,
-      transparent: true,
-      alphaTest: 0.2,
-      side: THREE.DoubleSide
-    })
-  );
-  const cardSide = (styleIdx % 2 === 0) ? 1 : -1;
-  newHutCard.position.set(cx + cardSide * (w * 0.5 + 3.4), 2.25, cz);
-  newHutCard.frustumCulled = false;
-  hutGroup.add(newHutCard);
 
   worldGroup.add(hutGroup);
   huts.push({ cx, cz, w, d, wallH, roofH, ladderPos });
@@ -1534,14 +1534,14 @@ function buildLevel3D(eraIdx) {
   );
 
   const hutLayouts = [
-    [-9.5, -12.5, 6.2, 5.0, 'front', true, 0],
-    [10.0, -12.0, 6.4, 5.2, 'front', true, 1],
-    [-11.0, 4.5, 6.0, 5.0, 'back', true, 2],
-    [11.5, 5.0, 6.4, 5.2, 'back', true, 3],
-    [-23.0, -18.0, 6.6, 5.4, 'front', true, 1],
-    [23.0, -17.0, 6.6, 5.4, 'front', true, 0],
-    [-22.0, 19.0, 6.4, 5.2, 'back', true, 3],
-    [22.5, 19.5, 6.6, 5.4, 'back', true, 2]
+    [-9.5, -12.5, 6.4, 5.2, 'front', true, 0],
+    [10.0, -12.5, 6.4, 5.2, 'front', true, 1],
+    [-10.5, 6.5, 6.4, 5.2, 'back', true, 2],
+    [11.0, 6.5, 6.4, 5.2, 'back', true, 3],
+    [-24.5, -12.5, 6.4, 5.2, 'front', true, 1],
+    [24.5, -12.5, 6.4, 5.2, 'front', true, 0],
+    [-24.5, 6.5, 6.4, 5.2, 'back', true, 3],
+    [24.5, 6.5, 6.4, 5.2, 'back', true, 2]
   ];
   for (const [hx, hz, hw, hd, dSide, hasLad, stIdx] of hutLayouts) {
     createEnterableHut(hx, hz, hw, hd, dSide, hasLad, stIdx);
@@ -2517,15 +2517,6 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  for (const child of worldGroup.children) {
-    if (child && child.children) {
-      for (const sub of child.children) {
-        if (sub.geometry && sub.geometry.type === 'PlaneGeometry' && sub.geometry.parameters && sub.geometry.parameters.width === 5.6) {
-          sub.lookAt(camera.position.x, sub.position.y, camera.position.z);
-        }
-      }
-    }
-  }
 
   if (windmillBlades) {
     windmillBlades.rotation.z += dt * 0.45;
