@@ -1332,6 +1332,27 @@ function addUkrainianVillageDetails() {
   }
 }
 
+function createHeartGeometry3D(size = 0.55) {
+  const s = new THREE.Shape();
+  const x = 0, y = 0;
+  s.moveTo(x, y - 0.55 * size);
+  s.bezierCurveTo(x - 0.65 * size, y - 0.1 * size, x - 0.85 * size, y + 0.55 * size, x - 0.35 * size, y + 0.78 * size);
+  s.bezierCurveTo(x - 0.12 * size, y + 0.88 * size, x, y + 0.62 * size, x, y + 0.45 * size);
+  s.bezierCurveTo(x, y + 0.62 * size, x + 0.12 * size, y + 0.88 * size, x + 0.35 * size, y + 0.78 * size);
+  s.bezierCurveTo(x + 0.85 * size, y + 0.55 * size, x + 0.65 * size, y - 0.1 * size, x, y - 0.55 * size);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.24 * size,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.08 * size,
+    bevelThickness: 0.08 * size
+  });
+  geo.center();
+  return geo;
+}
+
 function buildLevel3D(eraIdx) {
   while (worldGroup.children.length > 0) {
     worldGroup.remove(worldGroup.children[0]);
@@ -1526,27 +1547,6 @@ function buildLevel3D(eraIdx) {
     { type: 'heart', x: -44.0, z: -16.0 },
     { type: 'clock', x: 0.0, z: -40.0 }
   ];
-function createHeartGeometry3D(size = 0.55) {
-  const s = new THREE.Shape();
-  const x = 0, y = 0;
-  s.moveTo(x, y - 0.55 * size);
-  s.bezierCurveTo(x - 0.65 * size, y - 0.1 * size, x - 0.85 * size, y + 0.55 * size, x - 0.35 * size, y + 0.78 * size);
-  s.bezierCurveTo(x - 0.12 * size, y + 0.88 * size, x, y + 0.62 * size, x, y + 0.45 * size);
-  s.bezierCurveTo(x, y + 0.62 * size, x + 0.12 * size, y + 0.88 * size, x + 0.35 * size, y + 0.78 * size);
-  s.bezierCurveTo(x + 0.85 * size, y + 0.55 * size, x + 0.65 * size, y - 0.1 * size, x, y - 0.55 * size);
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.24 * size,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    steps: 1,
-    bevelSize: 0.08 * size,
-    bevelThickness: 0.08 * size
-  });
-  geo.center();
-  return geo;
-}
-
   for (const p of pickupList) {
     let mesh;
     if (p.type === 'heart') {
@@ -2378,6 +2378,19 @@ startBtn.addEventListener('click', (e) => {
   player.maxHp = currentDiff.playerHp;
   try {
     buildLevel3D(0);
+    player.x = 0;
+    player.y = 1.72;
+    player.z = 16;
+    player.vx = 0;
+    player.vy = 0;
+    player.vz = 0;
+    player.yaw = 0;
+    player.pitch = 0;
+    player.onRoof = false;
+    camera.position.set(player.x, player.y, player.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
   } catch (err) {
     console.error('buildLevel3D error:', err);
   } finally {
@@ -2514,6 +2527,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  try {
 
 
   if (windmillBlades) {
@@ -2875,7 +2889,11 @@ function animate(now) {
     updateHUD();
   }
 
-  renderer.render(scene, camera);
+    renderer.render(scene, camera);
+  } catch (frameErr) {
+    console.error('animate frame error:', frameErr);
+    try { renderer.render(scene, camera); } catch (_) {}
+  }
 }
 
 buildLevel3D(0);
