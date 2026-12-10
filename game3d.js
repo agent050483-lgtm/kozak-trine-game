@@ -1526,12 +1526,33 @@ function buildLevel3D(eraIdx) {
     { type: 'heart', x: -44.0, z: -16.0 },
     { type: 'clock', x: 0.0, z: -40.0 }
   ];
+function createHeartGeometry3D(size = 0.55) {
+  const s = new THREE.Shape();
+  const x = 0, y = 0;
+  s.moveTo(x, y - 0.55 * size);
+  s.bezierCurveTo(x - 0.65 * size, y - 0.1 * size, x - 0.85 * size, y + 0.55 * size, x - 0.35 * size, y + 0.78 * size);
+  s.bezierCurveTo(x - 0.12 * size, y + 0.88 * size, x, y + 0.62 * size, x, y + 0.45 * size);
+  s.bezierCurveTo(x, y + 0.62 * size, x + 0.12 * size, y + 0.88 * size, x + 0.35 * size, y + 0.78 * size);
+  s.bezierCurveTo(x + 0.85 * size, y + 0.55 * size, x + 0.65 * size, y - 0.1 * size, x, y - 0.55 * size);
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.24 * size,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize: 0.08 * size,
+    bevelThickness: 0.08 * size
+  });
+  geo.center();
+  return geo;
+}
+
   for (const p of pickupList) {
     let mesh;
     if (p.type === 'heart') {
       mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.42, 0),
-        new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xbe123c, emissiveIntensity: 0.55 })
+        createHeartGeometry3D(0.58),
+        new THREE.MeshStandardMaterial({ color: 0xff2a55, emissive: 0xbe123c, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.1 })
       );
     } else if (p.type === 'ammo') {
       mesh = new THREE.Mesh(
@@ -2349,18 +2370,25 @@ function triggerGameOver() {
   restartBtn.textContent = 'СПРОБУВАТИ ЗНОВУ';
 }
 
-startBtn.addEventListener('click', () => {
+startBtn.addEventListener('click', (e) => {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   score = 0;
   currentEraIdx = 0;
   player.hp = currentDiff.playerHp;
   player.maxHp = currentDiff.playerHp;
-  buildLevel3D(0);
-  menuOverlay.classList.add('hidden');
-  endOverlay.classList.add('hidden');
-  hud.classList.remove('hidden');
-  gameState = 'playing';
-  if (!('ontouchstart' in window)) {
-    canvas.requestPointerLock();
+  try {
+    buildLevel3D(0);
+  } catch (err) {
+    console.error('buildLevel3D error:', err);
+  } finally {
+    menuOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    gameState = 'playing';
+  }
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  if (!isTouchDevice && canvas && typeof canvas.requestPointerLock === 'function') {
+    try { canvas.requestPointerLock(); } catch (_) {}
   }
 });
 
