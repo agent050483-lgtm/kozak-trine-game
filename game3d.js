@@ -426,14 +426,42 @@ const ALL_SPRITE_FILES = [
   'sprite_hut_style_0.png',
   'sprite_hut_style_1.png',
   'sprite_hut_style_2.png',
-  'sprite_hut_style_3.png'
+  'sprite_hut_style_3.png',
+  'sprite_mutant_mg.png',
+  'sprite_mutant_rifle.png',
+  'sprite_mutant_rpg.png',
+  'sprite_mutant_shield.png',
+  'sprite_mutant_sniper.png'
 ];
+
+function makeFallbackEnemyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = '#7f1d1d';
+  g.fillRect(34, 44, 60, 86);
+  g.fillStyle = '#fca5a5';
+  g.beginPath(); g.arc(64, 28, 18, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1f2937';
+  g.fillRect(24, 68, 80, 14);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const fallbackEnemyTex = makeFallbackEnemyTexture();
+
+function isTexReady(tex) {
+  return Boolean(tex && tex.image && tex.image.width > 0 && tex.image.height > 0);
+}
 
 function getSpriteTex(filename) {
   if (!loadedTextures[filename]) {
-    const t = texLoader.load(filename, (loaded) => {
-      loaded.needsUpdate = true;
-    });
+    const t = texLoader.load(
+      filename,
+      (loaded) => { loaded.needsUpdate = true; },
+      undefined,
+      () => { loadedTextures[filename] = fallbackEnemyTex; }
+    );
     t.colorSpace = THREE.SRGBColorSpace;
     t.generateMipmaps = false;
     t.minFilter = THREE.LinearFilter;
@@ -1346,7 +1374,7 @@ function buildLevel3D(eraIdx) {
   worldGroup.add(sunDisc);
 
   const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(96, 96),
+    new THREE.PlaneGeometry(148, 148),
     new THREE.MeshStandardMaterial({ map: texGround, roughness: 0.94 })
   );
   groundMesh.rotation.x = -Math.PI / 2;
@@ -1355,31 +1383,39 @@ function buildLevel3D(eraIdx) {
   registerSolidTarget(groundMesh);
 
   const fenceMat = new THREE.MeshStandardMaterial({ map: texWood, roughness: 0.85 });
-  const halfArena = 40;
-  const northWall = new THREE.Mesh(new THREE.BoxGeometry(82, 2.8, 0.8), fenceMat);
+  const halfArena = 66;
+  const wallSpan = halfArena * 2 + 2;
+  const northWall = new THREE.Mesh(new THREE.BoxGeometry(wallSpan, 2.8, 0.8), fenceMat);
   northWall.position.set(0, 1.4, -halfArena);
   worldGroup.add(northWall); registerSolidTarget(northWall);
   const southWall = northWall.clone(); southWall.position.z = halfArena; worldGroup.add(southWall); registerSolidTarget(southWall);
-  const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.8, 82), fenceMat);
+  const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.8, wallSpan), fenceMat);
   westWall.position.set(-halfArena, 1.4, 0); worldGroup.add(westWall); registerSolidTarget(westWall);
   const eastWall = westWall.clone(); eastWall.position.x = halfArena; worldGroup.add(eastWall); registerSolidTarget(eastWall);
 
   colliders.push(
-    { minX: -41, maxX: 41, minZ: -41, maxZ: -39.5, height: 4 },
-    { minX: -41, maxX: 41, minZ: 39.5, maxZ: 41, height: 4 },
-    { minX: -41, maxX: -39.5, minZ: -41, maxZ: 41, height: 4 },
-    { minX: 39.5, maxX: 41, minZ: -41, maxZ: 41, height: 4 }
+    { minX: -halfArena - 1, maxX: halfArena + 1, minZ: -halfArena - 1, maxZ: -halfArena + 0.5, height: 4 },
+    { minX: -halfArena - 1, maxX: halfArena + 1, minZ: halfArena - 0.5, maxZ: halfArena + 1, height: 4 },
+    { minX: -halfArena - 1, maxX: -halfArena + 0.5, minZ: -halfArena - 1, maxZ: halfArena + 1, height: 4 },
+    { minX: halfArena - 0.5, maxX: halfArena + 1, minZ: -halfArena - 1, maxZ: halfArena + 1, height: 4 }
   );
 
+  // Expanded Ukrainian village (14 enterable 3D huts along two wide streets & outer homesteads)
   const hutLayouts = [
-    [-9.5, -12.5, 6.4, 5.2, 'front', true, 0],
-    [10.0, -12.5, 6.4, 5.2, 'front', true, 1],
-    [-10.5, 6.5, 6.4, 5.2, 'back', true, 2],
-    [11.0, 6.5, 6.4, 5.2, 'back', true, 3],
-    [-24.5, -12.5, 6.4, 5.2, 'front', true, 1],
-    [24.5, -12.5, 6.4, 5.2, 'front', true, 0],
-    [-24.5, 6.5, 6.4, 5.2, 'back', true, 3],
-    [24.5, 6.5, 6.4, 5.2, 'back', true, 2]
+    [-10.5, -13.5, 6.4, 5.2, 'front', true, 0],
+    [10.5, -13.5, 6.4, 5.2, 'front', true, 1],
+    [-10.5, 7.5, 6.4, 5.2, 'back', true, 2],
+    [10.5, 7.5, 6.4, 5.2, 'back', true, 3],
+    [-26.5, -13.5, 6.4, 5.2, 'front', true, 1],
+    [26.5, -13.5, 6.4, 5.2, 'front', true, 0],
+    [-26.5, 7.5, 6.4, 5.2, 'back', true, 3],
+    [26.5, 7.5, 6.4, 5.2, 'back', true, 2],
+    [-44.0, -16.0, 6.4, 5.2, 'front', true, 2],
+    [44.0, -16.0, 6.4, 5.2, 'front', true, 3],
+    [-44.0, 14.0, 6.4, 5.2, 'back', true, 0],
+    [44.0, 14.0, 6.4, 5.2, 'back', true, 1],
+    [-18.0, -40.0, 6.4, 5.2, 'front', true, 3],
+    [18.0, 40.0, 6.4, 5.2, 'back', true, 1]
   ];
   for (const [hx, hz, hw, hd, dSide, hasLad, stIdx] of hutLayouts) {
     createEnterableHut(hx, hz, hw, hd, dSide, hasLad, stIdx);
@@ -1388,10 +1424,10 @@ function buildLevel3D(eraIdx) {
   addUkrainianVillageDetails();
 
   const safeRoadSpawns = [
-    { x: 0, z: 24, yaw: 0 },
-    { x: 0, z: -26, yaw: Math.PI },
-    { x: -24, z: 0, yaw: -Math.PI / 2 },
-    { x: 24, z: 0, yaw: Math.PI / 2 },
+    { x: 0, z: 30, yaw: 0 },
+    { x: 0, z: -32, yaw: Math.PI },
+    { x: -34, z: 0, yaw: -Math.PI / 2 },
+    { x: 34, z: 0, yaw: Math.PI / 2 },
     { x: 0, z: 4.5, yaw: 0 }
   ];
   const chosenSpawn = safeRoadSpawns[Math.floor(Math.random() * safeRoadSpawns.length)];
@@ -1406,30 +1442,45 @@ function buildLevel3D(eraIdx) {
   player.ammo = player.maxAmmo;
   player.reloading = false;
 
+  const pigFrames = ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'];
+  const raiderFrames = ['sprite_raider_gun_run_0.png','sprite_raider_gun_run_1.png','sprite_raider_gun_run_2.png','sprite_raider_gun_run_3.png','sprite_raider_gun_run_4.png','sprite_raider_gun_run_5.png'];
+  const ghoulFrames = ['sprite_ghoul_run_0.png','sprite_ghoul_run_1.png','sprite_ghoul_run_2.png','sprite_ghoul_run_3.png','sprite_ghoul_run_4.png','sprite_ghoul_run_5.png'];
+  const putinFrames = ['sprite_putin_run_0.png','sprite_putin_run_1.png','sprite_putin_run_2.png','sprite_putin_run_3.png','sprite_putin_run_4.png','sprite_putin_run_5.png'];
+
   const enemyConfigs = [
-    { x: -3.5, z: -6.5, hp: 90, speed: 3.1, dmg: 7, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
-    { x: 4.5, z: -8.0, hp: 85, speed: 2.9, dmg: 7, frames: ['sprite_raider_gun_run_0.png','sprite_raider_gun_run_1.png','sprite_raider_gun_run_2.png','sprite_raider_gun_run_3.png','sprite_raider_gun_run_4.png','sprite_raider_gun_run_5.png'] },
-    { x: -5.0, z: 12.0, hp: 80, speed: 3.3, dmg: 6, frames: ['sprite_ghoul_run_0.png','sprite_ghoul_run_1.png','sprite_ghoul_run_2.png','sprite_ghoul_run_3.png','sprite_ghoul_run_4.png','sprite_ghoul_run_5.png'] },
-    { x: 16.0, z: -4.0, hp: 95, speed: 3.0, dmg: 8, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
-    { x: -17.0, z: -6.0, hp: 90, speed: 2.9, dmg: 7, frames: ['sprite_raider_gun_run_0.png','sprite_raider_gun_run_1.png','sprite_raider_gun_run_2.png','sprite_raider_gun_run_3.png','sprite_raider_gun_run_4.png','sprite_raider_gun_run_5.png'] },
-    { x: 16.5, z: 13.0, hp: 85, speed: 3.2, dmg: 7, frames: ['sprite_ghoul_run_0.png','sprite_ghoul_run_1.png','sprite_ghoul_run_2.png','sprite_ghoul_run_3.png','sprite_ghoul_run_4.png','sprite_ghoul_run_5.png'] },
-    { x: -16.0, z: 12.5, hp: 95, speed: 3.1, dmg: 8, frames: ['sprite_pig_run_0.png','sprite_pig_run_1.png','sprite_pig_run_2.png','sprite_pig_run_3.png','sprite_pig_run_4.png','sprite_pig_run_5.png'] },
-    { x: 0.0, z: -19.0, hp: 145, speed: 3.4, dmg: 9, frames: ['sprite_putin_run_0.png','sprite_putin_run_1.png','sprite_putin_run_2.png','sprite_putin_run_3.png','sprite_putin_run_4.png','sprite_putin_run_5.png'] },
-    { x: 26.0, z: 10.0, hp: 90, speed: 3.0, dmg: 7, frames: ['sprite_raider_gun_run_0.png','sprite_raider_gun_run_1.png','sprite_raider_gun_run_2.png','sprite_raider_gun_run_3.png','sprite_raider_gun_run_4.png','sprite_raider_gun_run_5.png'] },
-    { x: -26.0, z: -10.0, hp: 90, speed: 3.1, dmg: 7, frames: ['sprite_ghoul_run_0.png','sprite_ghoul_run_1.png','sprite_ghoul_run_2.png','sprite_ghoul_run_3.png','sprite_ghoul_run_4.png','sprite_ghoul_run_5.png'] }
+    { x: -3.5, z: -7.5, hp: 90, speed: 3.1, dmg: 7, frames: pigFrames },
+    { x: 4.5, z: -8.5, hp: 85, speed: 2.9, dmg: 7, frames: raiderFrames },
+    { x: -5.5, z: 14.0, hp: 80, speed: 3.3, dmg: 6, frames: ghoulFrames },
+    { x: 17.5, z: -4.0, hp: 95, speed: 3.0, dmg: 8, frames: pigFrames },
+    { x: -18.5, z: -6.0, hp: 90, speed: 2.9, dmg: 7, frames: raiderFrames },
+    { x: 18.5, z: 15.0, hp: 85, speed: 3.2, dmg: 7, frames: ghoulFrames },
+    { x: -18.0, z: 14.5, hp: 95, speed: 3.1, dmg: 8, frames: pigFrames },
+    { x: 0.0, z: -22.0, hp: 150, speed: 3.4, dmg: 9, frames: putinFrames },
+    { x: 34.0, z: 11.0, hp: 95, speed: 3.0, dmg: 7, frames: ['sprite_mutant_mg.png'] },
+    { x: -34.0, z: -11.0, hp: 95, speed: 3.1, dmg: 7, frames: ['sprite_mutant_rifle.png'] },
+    { x: 36.0, z: -24.0, hp: 110, speed: 2.8, dmg: 9, frames: ['sprite_mutant_rpg.png'] },
+    { x: -36.0, z: 24.0, hp: 125, speed: 2.6, dmg: 7, frames: ['sprite_mutant_shield.png'] },
+    { x: 48.0, z: 0.0, hp: 95, speed: 3.2, dmg: 8, frames: ['sprite_mutant_sniper.png'] },
+    { x: -48.0, z: 0.0, hp: 95, speed: 3.2, dmg: 8, frames: pigFrames },
+    { x: 0.0, z: -48.0, hp: 165, speed: 3.5, dmg: 10, frames: putinFrames },
+    { x: 0.0, z: 48.0, hp: 110, speed: 3.2, dmg: 8, frames: raiderFrames },
+    { x: 45.0, z: 32.0, hp: 100, speed: 3.1, dmg: 8, frames: ghoulFrames },
+    { x: -45.0, z: -32.0, hp: 100, speed: 3.1, dmg: 8, frames: pigFrames }
   ];
 
   for (const cfg of enemyConfigs) {
     if (Math.hypot(cfg.x - player.x, cfg.z - player.z) < 6.5) continue;
     const frameTexs = cfg.frames.map(f => getSpriteTex(f));
+    const initialTex = isTexReady(frameTexs[0]) ? frameTexs[0] : fallbackEnemyTex;
     const mat = new THREE.MeshBasicMaterial({
-      map: frameTexs[0],
+      map: initialTex,
+      color: 0xffffff,
       transparent: true,
-      alphaTest: 0.25,
+      alphaTest: 0.15,
       side: THREE.DoubleSide
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.25), mat);
-    mesh.position.set(cfg.x, 1.12, cfg.z);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.35), mat);
+    mesh.position.set(cfg.x, 1.16, cfg.z);
     mesh.frustumCulled = false;
     worldGroup.add(mesh);
 
@@ -1448,19 +1499,25 @@ function buildLevel3D(eraIdx) {
       hitFlash: 0,
       frameTexs,
       currentFrameIdx: 0,
-      animTimer: Math.random() * 6
+      animTimer: Math.random() * 6,
+      avoidDir: Math.random() < 0.5 ? 1 : -1,
+      stuckTimer: 0
     });
   }
 
   const pickupList = [
-    { type: 'heart', x: -9.5, z: -12.5 },
-    { type: 'ammo', x: 10.0, z: -12.0 },
-    { type: 'clock', x: -11.0, z: 4.5 },
-    { type: 'heart', x: 11.5, z: 5.0 },
+    { type: 'heart', x: -10.5, z: -13.5 },
+    { type: 'ammo', x: 10.5, z: -13.5 },
+    { type: 'clock', x: -10.5, z: 7.5 },
+    { type: 'heart', x: 10.5, z: 7.5 },
     { type: 'heart', x: -3.0, z: 4.0 },
     { type: 'ammo', x: 3.5, z: 6.5 },
     { type: 'clock', x: 0.0, z: -9.5 },
-    { type: 'ammo', x: 15.0, z: 16.0 }
+    { type: 'ammo', x: 26.5, z: -13.5 },
+    { type: 'heart', x: -26.5, z: 7.5 },
+    { type: 'ammo', x: 44.0, z: 14.0 },
+    { type: 'heart', x: -44.0, z: -16.0 },
+    { type: 'clock', x: 0.0, z: -40.0 }
   ];
   for (const p of pickupList) {
     let mesh;
@@ -1487,7 +1544,8 @@ function buildLevel3D(eraIdx) {
   }
 
   const barrelCoords = [
-    [-2.5, -10.5], [5.5, -2.5], [-6.5, 3.0], [11.0, 11.0], [-14.5, 11.0], [18.5, -9.0]
+    [-2.5, -10.5], [5.5, -2.5], [-6.5, 3.0], [11.0, 12.0], [-14.5, 12.0],
+    [19.5, -9.0], [-32.0, -5.0], [32.0, 6.0], [0.0, -35.0], [0.0, 36.0]
   ];
   const barrelMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 });
   const bandMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.3 });
@@ -1505,7 +1563,7 @@ function buildLevel3D(eraIdx) {
   }
 
   const trampCoords = [
-    [0.0, 12.0], [18.0, 0.0], [-18.0, 0.0]
+    [0.0, 13.0], [20.0, 0.0], [-20.0, 0.0], [0.0, -28.0], [38.0, 0.0], [-38.0, 0.0]
   ];
   for (const [tx, tz] of trampCoords) {
     const tMesh = new THREE.Mesh(
@@ -1536,7 +1594,7 @@ function buildLevel3D(eraIdx) {
   const allyTiedTex = getSpriteTex('sprite_ally_tied.png');
 
   const allyCoords = [
-    [3.5, -13.5], [-13.5, 14.0]
+    [3.5, -14.5], [-14.5, 15.0], [32.0, -14.5], [-32.0, 15.0]
   ];
   for (const [ax, az] of allyCoords) {
     const grp = new THREE.Group();
@@ -1548,7 +1606,7 @@ function buildLevel3D(eraIdx) {
     const allyMat = new THREE.MeshBasicMaterial({
       map: allyTiedTex,
       transparent: true,
-      alphaTest: 0.25,
+      alphaTest: 0.15,
       side: THREE.DoubleSide
     });
     const spMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), allyMat);
@@ -1570,16 +1628,19 @@ function buildLevel3D(eraIdx) {
       attackTexs: allyAttackTexs,
       animTimer: 0,
       attackAnimTimer: 0,
-      lastTex: allyTiedTex
+      lastTex: allyTiedTex,
+      avoidDir: Math.random() < 0.5 ? 1 : -1,
+      stuckTimer: 0,
+      rallyTimer: 0
     });
   }
 
-  const emberCount = 180;
+  const emberCount = 260;
   const emberPos = new Float32Array(emberCount * 3);
   for (let i = 0; i < emberCount; i++) {
-    emberPos[i * 3] = (Math.random() - 0.5) * 76;
-    emberPos[i * 3 + 1] = 0.4 + Math.random() * 9.5;
-    emberPos[i * 3 + 2] = (Math.random() - 0.5) * 76;
+    emberPos[i * 3] = (Math.random() - 0.5) * 126;
+    emberPos[i * 3 + 1] = 0.4 + Math.random() * 10.5;
+    emberPos[i * 3 + 2] = (Math.random() - 0.5) * 126;
   }
   const emberGeo = new THREE.BufferGeometry();
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
@@ -1590,7 +1651,7 @@ function buildLevel3D(eraIdx) {
   worldGroup.add(emberPoints);
 
   updateHUD();
-  showBanner(`${era.name} (${currentDiff.label}) — Вороги стріляють зблизька. Використовуй [E] для дверей та драбин!`, 3400);
+  showBanner(`${era.name} (${currentDiff.label}) — Велике село! Звільняй козаків і клич їх у бій кнопкою [📯 КЛИЧ / C]!`, 3600);
 }
 
 function isBlockedByWall(x1, z1, x2, z2) {
@@ -1609,7 +1670,6 @@ function isBlockedByWall(x1, z1, x2, z2) {
   return false;
 }
 
-// Abundant arterial & wound blood splash on hit
 function spawnBloodSplash3D(x, y, z, count = 28) {
   const darkBlood = new THREE.MeshBasicMaterial({ color: 0x991b1b });
   const brightBlood = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
@@ -2037,8 +2097,16 @@ function triggerDash() {
 
 function triggerWarCry() {
   if (gameState !== 'playing' || warCryCooldown > 0) return;
-  warCryCooldown = 5.0;
+  warCryCooldown = 4.0;
   playSfx('boom');
+
+  let ralliedCount = 0;
+  for (const ally of tiedAllies) {
+    if (!ally.freed) continue;
+    ally.rallyTimer = 7.5;
+    ally.stuckTimer = 0;
+    ralliedCount++;
+  }
 
   let count = 0;
   for (const e of enemies) {
@@ -2046,14 +2114,18 @@ function triggerWarCry() {
     const dx = e.x - player.x;
     const dz = e.z - player.z;
     const d = Math.hypot(dx, dz);
-    if (d <= 7.5 && d > 0.1) {
+    if (d <= 8.5 && d > 0.1) {
       count++;
       e.stunTimer = 2.6;
-      e.hp -= 22;
+      e.hp -= 24;
       e.hitFlash = 0.25;
-      e.x += (dx / d) * 2.2;
-      e.z += (dz / d) * 2.2;
-      e.mesh.position.set(e.x, 1.12, e.z);
+      const pushX = e.x + (dx / d) * 2.2;
+      const pushZ = e.z + (dz / d) * 2.2;
+      if (canMoveEntity(pushX, pushZ, 0.45)) {
+        e.x = pushX;
+        e.z = pushZ;
+        e.mesh.position.set(e.x, 1.16, e.z);
+      }
       if (e.hp <= 0) {
         e.alive = false;
         e.mesh.visible = false;
@@ -2062,7 +2134,10 @@ function triggerWarCry() {
       }
     }
   }
-  showBanner(`🔱 КОЗАЦЬКИЙ БОЙОВИЙ КЛИЧ! Відкинуто й оглушено ворогів: ${count}`, 2000);
+  const allyMsg = ralliedCount > 0
+    ? `Звільнені козаки (${ralliedCount}) біжать до тебе!`
+    : 'Звільни козаків шаблею, щоб скликати їх!';
+  showBanner(`📯 КОЗАЦЬКИЙ КЛИЧ! ${allyMsg} (Відкинуто ворогів: ${count})`, 2400);
   checkLevelComplete();
   updateHUD();
 }
@@ -2185,6 +2260,15 @@ if (dpadPad) {
   dpadPad.addEventListener('touchcancel', resetJoystick);
 }
 
+const warcryHudBtn = document.getElementById('warcry-hud-btn');
+if (warcryHudBtn) {
+  warcryHudBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); triggerWarCry(); });
+  warcryHudBtn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); triggerWarCry(); });
+}
+const mWarcryBtn = document.getElementById('m-warcry');
+if (mWarcryBtn) {
+  mWarcryBtn.addEventListener('touchstart', (e) => { e.preventDefault(); triggerWarCry(); });
+}
 document.getElementById('m-fire').addEventListener('touchstart', (e) => { e.preventDefault(); performAttack(); });
 document.getElementById('m-action').addEventListener('touchstart', (e) => { e.preventDefault(); interactWorld(); });
 document.getElementById('m-reload').addEventListener('touchstart', (e) => { e.preventDefault(); reloadWeapon(); });
@@ -2291,16 +2375,57 @@ restartBtn.addEventListener('click', () => {
   }
 });
 
-function canStandAt(nx, nz, footY) {
-  const r = player.radius;
+function canMoveEntity(nx, nz, radius = 0.45, footY = 0) {
+  if (nx < -64.5 || nx > 64.5 || nz < -64.5 || nz > 64.5) return false;
   for (const c of colliders) {
     if (footY < c.height - 0.15) {
-      if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) {
+      if (nx + radius > c.minX && nx - radius < c.maxX && nz + radius > c.minZ && nz - radius < c.maxZ) {
         return false;
       }
     }
   }
   return true;
+}
+
+function canStandAt(nx, nz, footY) {
+  return canMoveEntity(nx, nz, player.radius, footY);
+}
+
+// Smart obstacle-avoidance movement: if blocked straight ahead, sweeps side angles & flips detour direction
+function moveWithObstacleAvoidance(entity, dirX, dirZ, stepDist, radius = 0.45) {
+  const baseAng = Math.atan2(dirZ, dirX);
+  const s = entity.avoidDir || 1;
+  const candidateOffsets = [
+    0,
+    s * 0.45, -s * 0.45,
+    s * 0.9,  -s * 0.9,
+    s * 1.35, -s * 1.35,
+    s * 1.8,  -s * 1.8,
+    s * 2.35, -s * 2.35,
+    Math.PI
+  ];
+
+  for (let i = 0; i < candidateOffsets.length; i++) {
+    const ang = baseAng + candidateOffsets[i];
+    const nx = entity.x + Math.cos(ang) * stepDist;
+    const nz = entity.z + Math.sin(ang) * stepDist;
+    if (canMoveEntity(nx, nz, radius, 0)) {
+      entity.x = nx;
+      entity.z = nz;
+      if (i > 0) {
+        entity.stuckTimer = (entity.stuckTimer || 0) + 0.03;
+        if (entity.stuckTimer > 0.7) {
+          entity.avoidDir = -s;
+          entity.stuckTimer = 0;
+        }
+      } else {
+        entity.stuckTimer = Math.max(0, (entity.stuckTimer || 0) - 0.02);
+      }
+      return true;
+    }
+  }
+  entity.avoidDir = -s;
+  return false;
 }
 
 function renderMinimap3D() {
@@ -2309,12 +2434,12 @@ function renderMinimap3D() {
   miniCtx.fillStyle = 'rgba(20, 14, 9, 0.85)';
   miniCtx.fillRect(0, 0, W, H);
 
-  const toMapX = (wx) => ((wx + 42) / 84) * W;
-  const toMapY = (wz) => ((wz + 42) / 84) * H;
+  const toMapX = (wx) => ((wx + 67) / 134) * W;
+  const toMapY = (wz) => ((wz + 67) / 134) * H;
 
   miniCtx.fillStyle = '#d6c7b2';
   for (const h of huts) {
-    miniCtx.fillRect(toMapX(h.cx - h.w / 2), toMapY(h.cz - h.d / 2), (h.w / 84) * W, (h.d / 84) * H);
+    miniCtx.fillRect(toMapX(h.cx - h.w / 2), toMapY(h.cz - h.d / 2), (h.w / 134) * W, (h.d / 134) * H);
   }
 
   for (const p of pickups) {
@@ -2532,25 +2657,19 @@ function animate(now) {
       if (canSee) {
         if (dist > 2.2) {
           const step = e.speed * timeScale * dt;
-          const nx = e.x + (dx / dist) * step;
-          const nz = e.z + (dz / dist) * step;
-          let blocked = false;
-          for (const c of colliders) {
-            if (c.height > 0.5 && nx + 0.45 > c.minX && nx - 0.45 < c.maxX && nz + 0.45 > c.minZ && nz - 0.45 < c.maxZ) {
-              blocked = true; break;
-            }
-          }
-          if (!blocked) {
-            e.x = nx;
-            e.z = nz;
-            e.mesh.position.set(e.x, 1.12, e.z);
+          if (moveWithObstacleAvoidance(e, dx / dist, dz / dist, step, 0.45)) {
+            e.mesh.position.set(e.x, 1.16, e.z);
           }
 
           e.animTimer += dt * 10 * timeScale;
           const fIdx = Math.floor(e.animTimer) % e.frameTexs.length;
-          if (fIdx !== e.currentFrameIdx) {
+          const nextTex = e.frameTexs[fIdx];
+          if (fIdx !== e.currentFrameIdx && isTexReady(nextTex)) {
             e.currentFrameIdx = fIdx;
-            e.mesh.material.map = e.frameTexs[fIdx];
+            e.mesh.material.map = nextTex;
+            e.mesh.material.needsUpdate = true;
+          } else if (!isTexReady(e.mesh.material.map)) {
+            e.mesh.material.map = fallbackEnemyTex;
             e.mesh.material.needsUpdate = true;
           }
         }
@@ -2580,11 +2699,13 @@ function animate(now) {
       camRightVec.set(1, 0, 0);
     }
 
-    for (const ally of tiedAllies) {
+    for (let aIdx = 0; aIdx < tiedAllies.length; aIdx++) {
+      const ally = tiedAllies[aIdx];
       ally.spriteMesh.lookAt(camera.position.x, ally.spriteMesh.position.y, camera.position.z);
       if (!ally.freed) continue;
       if (ally.cooldown > 0) ally.cooldown = Math.max(0, ally.cooldown - dt);
       if (ally.attackAnimTimer > 0) ally.attackAnimTimer = Math.max(0, ally.attackAnimTimer - dt);
+      if (ally.rallyTimer > 0) ally.rallyTimer = Math.max(0, ally.rallyTimer - dt);
       if (ally.facingDir === undefined) ally.facingDir = 1;
 
       let nearest = null, bestD = Infinity;
@@ -2594,8 +2715,29 @@ function animate(now) {
         if (d < bestD) { bestD = d; nearest = e; }
       }
 
+      const distToPlayer = Math.hypot(player.x - ally.x, player.z - ally.z);
       let desiredTex = ally.walkTexs[0];
-      if (nearest) {
+
+      // Priority 1: If Kozak War Cry was called or no enemies nearby, rally directly to the player (avoiding obstacles!)
+      if ((ally.rallyTimer > 0 && distToPlayer > 2.6) || (!nearest && distToPlayer > 2.8)) {
+        const angleOff = (aIdx - 1.5) * 0.65;
+        const targetX = player.x + Math.cos(player.yaw + angleOff) * 2.2;
+        const targetZ = player.z + Math.sin(player.yaw + angleOff) * 2.2;
+        const rdx = targetX - ally.x;
+        const rdz = targetZ - ally.z;
+        const rDist = Math.hypot(rdx, rdz);
+        if (rDist > 0.4) {
+          const sideDot = rdx * camRightVec.x + rdz * camRightVec.z;
+          if (Math.abs(sideDot) > 0.08) ally.facingDir = sideDot >= 0 ? 1 : -1;
+          const speedMult = ally.rallyTimer > 0 ? 6.2 : 4.8;
+          if (moveWithObstacleAvoidance(ally, rdx / rDist, rdz / rDist, speedMult * dt, 0.42)) {
+            ally.group.position.set(ally.x, 0, ally.z);
+            ally.animTimer += dt * 13;
+            const wIdx = Math.floor(ally.animTimer) % ally.walkTexs.length;
+            desiredTex = ally.walkTexs[wIdx];
+          }
+        }
+      } else if (nearest) {
         const dx = nearest.x - ally.x;
         const dz = nearest.z - ally.z;
         const sideDot = dx * camRightVec.x + dz * camRightVec.z;
@@ -2604,18 +2746,14 @@ function animate(now) {
         }
 
         if (bestD > 2.2) {
-          const stepX = (dx / bestD) * 4.8 * dt;
-          const stepZ = (dz / bestD) * 4.8 * dt;
-          const nextX = ally.x + stepX;
-          const nextZ = ally.z + stepZ;
-          if (canStandAt(nextX, ally.z, 0)) ally.x = nextX;
-          if (canStandAt(ally.x, nextZ, 0)) ally.z = nextZ;
-          ally.group.position.set(ally.x, 0, ally.z);
-          ally.animTimer += dt * 11;
-          const wIdx = Math.floor(ally.animTimer) % ally.walkTexs.length;
-          desiredTex = ally.walkTexs[wIdx];
+          if (moveWithObstacleAvoidance(ally, dx / bestD, dz / bestD, 5.0 * dt, 0.42)) {
+            ally.group.position.set(ally.x, 0, ally.z);
+            ally.animTimer += dt * 11;
+            const wIdx = Math.floor(ally.animTimer) % ally.walkTexs.length;
+            desiredTex = ally.walkTexs[wIdx];
+          }
         }
-        if (bestD <= 2.8 && ally.cooldown <= 0) {
+        if (bestD <= 2.9 && ally.cooldown <= 0) {
           ally.cooldown = 0.78;
           ally.attackAnimTimer = 0.54;
           nearest.hp -= 38;
@@ -2692,7 +2830,7 @@ function animate(now) {
       for (let i = 0; i < pos.length; i += 3) {
         pos[i] += 0.6 * dt;
         pos[i + 1] += 0.45 * dt;
-        if (pos[i] > 38) pos[i] = -38;
+        if (pos[i] > 62) pos[i] = -62;
         if (pos[i + 1] > 10) pos[i + 1] = 0.4;
       }
       emberPoints.geometry.attributes.position.needsUpdate = true;
