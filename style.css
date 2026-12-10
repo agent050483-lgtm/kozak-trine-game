@@ -511,15 +511,3 @@ html, body {
     font-size: 14px;
   }
 }
-
-
-.hud-btn.warcry-btn, .m-btn.warcry {
-  background: linear-gradient(135deg, #b45309, #d97706);
-  border-color: #fde047;
-  color: #fffbeb;
-  font-weight: 800;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
-}
-.hud-btn.warcry-btn:active, .m-btn.warcry:active {
-  transform: scale(0.95);
-}
