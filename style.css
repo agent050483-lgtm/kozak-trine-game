@@ -511,3 +511,18 @@ html, body {
     font-size: 14px;
   }
 }
+
+.hud-btn.warcry-btn {
+  background: linear-gradient(135deg, rgba(0, 87, 183, 0.88), rgba(202, 138, 4, 0.88));
+  border-color: #fde047;
+  color: #fffbeb;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.35);
+}
+.hud-btn.warcry-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.m-btn.warcry {
+  background: linear-gradient(135deg, rgba(0, 87, 183, 0.88), rgba(180, 120, 10, 0.88));
+  border-color: #fde047;
+}
